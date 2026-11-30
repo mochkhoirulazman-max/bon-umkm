@@ -49,42 +49,30 @@ jobs:
         run: flutter analyze
 
       - name: Run unit tests
-        run: flutter test
-
-      - name: Decode release keystore (if configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          cat <<EOF > android/key.properties
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyPassword=$ANDROID_KEY_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          storeFile=upload-keystore.jks
-          EOF
+        run: flutter test --reporter expanded
 
       - name: Build Direct APK (DIGITAL APPS)
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           BON_ED25519_PUBKEY: ${{ secrets.BON_ED25519_PUBKEY }}
         run: |
+          EXTRA_DEFINES=""
+          if [ -n "$SUPABASE_URL" ]; then
+            EXTRA_DEFINES="$EXTRA_DEFINES --dart-define=SUPABASE_URL=$SUPABASE_URL"
+          fi
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            EXTRA_DEFINES="$EXTRA_DEFINES --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+          fi
+          if [ -n "$BON_ED25519_PUBKEY" ]; then
+            EXTRA_DEFINES="$EXTRA_DEFINES --dart-define=BON_ED25519_PUBKEY=$BON_ED25519_PUBKEY"
+          fi
           flutter build apk --release \
             --dart-define=PLAY_STORE_BUILD=false \
-            --dart-define=BON_ED25519_PUBKEY="${BON_ED25519_PUBKEY}" \
+            $EXTRA_DEFINES \
             --obfuscate \
             --split-debug-info=build/app/outputs/symbols/direct
           cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/bon-direct-release.apk
-
-      - name: Build Play Store AAB
-        run: |
-          flutter build appbundle --release \
-            --dart-define=PLAY_STORE_BUILD=true \
-            --obfuscate \
-            --split-debug-info=build/app/outputs/symbols/playstore
-          cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/bundle/release/bon-playstore-release.aab
 
       - name: Upload Direct APK artifact
         uses: actions/upload-artifact@v4
@@ -92,7 +80,47 @@ jobs:
           name: bon-direct-release-apk
           path: build/app/outputs/flutter-apk/bon-direct-release.apk
 
+      - name: Decode release keystore & build Play Store AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "⚠️ **Peringatan Rilis Play Store:** Secret \`KEYSTORE_BASE64\` belum diisi di GitHub Secrets. Pembangunan \`bon-playstore-release.aab\` dilewati agar tidak menghasilkan artefak bertanda tangan debug. Artefak \`bon-direct-release.apk\` tetap berhasil dibuat." >> "$GITHUB_STEP_SUMMARY"
+            echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+          EXTRA_DEFINES=""
+          if [ -n "$SUPABASE_URL" ]; then
+            EXTRA_DEFINES="$EXTRA_DEFINES --dart-define=SUPABASE_URL=$SUPABASE_URL"
+          fi
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            EXTRA_DEFINES="$EXTRA_DEFINES --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+          fi
+
+          flutter build appbundle --release \
+            --dart-define=PLAY_STORE_BUILD=true \
+            $EXTRA_DEFINES \
+            --obfuscate \
+            --split-debug-info=build/app/outputs/symbols/playstore
+          cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/bundle/release/bon-playstore-release.aab
+          echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
+
       - name: Upload Play Store AAB artifact
+        if: env.HAS_KEYSTORE == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: bon-playstore-release-aab

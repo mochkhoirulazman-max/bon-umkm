@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kebijakan Privasi — BON UMKM</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #0f172a; background: #f6f9f8; margin: 0; padding: 24px; }
+    .card { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1px solid #e2ece8; border-radius: 16px; padding: 28px; }
+    h1 { color: #059669; margin-top: 0; font-size: 1.65rem; }
+    h2 { color: #0f172a; margin-top: 1.5rem; font-size: 1.1rem; }
+    .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Kebijakan Privasi Aplikasi BON UMKM</h1>
+    <p class="meta">Terakhir diperbarui: 1 Desember 2026 • Pengembang: Moch Khoirul Azman (DIGITAL APPS)</p>
+
+    <p>Aplikasi <strong>BON — Buku Kas, Nota &amp; Pembukuan UMKM Modern</strong> dirancang dengan prinsip <em>offline-first</em> dan menghormati privasi penuh pemilik usaha.</p>
+
+    <h2>1. Penyimpanan Data Pembukuan 100% Lokal</h2>
+    <p>Seluruh data transaksi harian, dompet kas, buku kasbon pelanggan/supplier, nota digital, katalog produk, dan laporan keuangan disimpan secara lokal di basis data SQLite terisolasi di perangkat Anda (<code>bon_umkm.db</code>). Pengembang tidak memiliki akses, tidak membaca, dan tidak menjual data pembukuan usaha Anda.</p>
+
+    <h2>2. Cadangan Cloud Google Drive Opsional</h2>
+    <p>Apabila Anda mengaktifkan cadangan Google Drive, berkas cadangan terenkripsi AES-256-GCM (<code>.bonbak</code>) hanya disimpan ke folder khusus aplikasi tersembunyi (<code>drive.appdata</code>) di akun Google Drive milik Anda sendiri.</p>
+
+    <h2>3. Penggunaan Izin Perangkat</h2>
+    <ul>
+      <li><strong>Kamera:</strong> Digunakan secara lokal hanya saat Anda memotret nota belanja atau memindai barcode produk.</li>
+      <li><strong>Bluetooth:</strong> Digunakan hanya untuk menghubungkan dan mencetak struk pada printer thermal Bluetooth 58mm/80mm.</li>
+      <li><strong>Biometrik:</strong> Digunakan melalui API resmi sistem operasi Android hanya untuk membuka kunci aplikasi.</li>
+    </ul>
+
+    <h2>4. Data Keamanan &amp; Verifikasi Lisensi</h2>
+    <p>Untuk menjaga keutuhan masa uji coba 14 hari dan aktivasi paket PRO, aplikasi menghasilkan ID perangkat non-PII berbasis hash perangkat keras dan berkomunikasi secara terbatas dengan layanan lisensi/toko aplikasi resmi (Google Play Billing atau server lisensi DIGITAL APPS untuk versi Direct). Pada distribusi Google Play Store, tidak ada pengumpulan nama pemilik maupun nomor telepon pribadi.</p>
+
+    <h2>5. Penghapusan Data</h2>
+    <p>Anda dapat menghapus seluruh data lokal kapan saja melalui menu hapus data aplikasi di Android atau menimpa data lewat fitur Restore. Cadangan pada Google Drive dapat dihapus langsung melalui pengaturan kelola aplikasi di Google Drive Anda.</p>
+
+    <h2>6. Kontak Pengembang</h2>
+    <p>Pertanyaan terkait privasi dapat disampaikan kepada pengembang: <strong>Moch Khoirul Azman • DIGITAL APPS</strong>.</p>
+  </div>
+</body>
+</html>

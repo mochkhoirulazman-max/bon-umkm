@@ -7,9 +7,11 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaDrm
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -17,6 +19,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -24,8 +27,10 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val THERMAL_CHANNEL = "com.digitalapps.bonumkm/thermal_printer"
+        private const val DEVICE_ID_CHANNEL = "com.digitalapps.bonumkm/device_identity"
         private const val REQUEST_BT_PERMISSIONS = 4102
         private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private val WIDEVINE_UUID: UUID = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
     }
 
     private val printExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -38,6 +43,53 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 handleThermalCall(call, result)
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_ID_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getStableHardwareId") {
+                    result.success(computeStableHardwareId())
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    @SuppressLint("HardwareIds")
+    private fun computeStableHardwareId(): String {
+        var drm: MediaDrm? = null
+        try {
+            drm = MediaDrm(WIDEVINE_UUID)
+            val rawId = drm.getPropertyByteArray(MediaDrm.PROPERTY_DEVICE_UNIQUE_ID)
+            if (rawId.isNotEmpty()) {
+                return sha256Hex(rawId)
+            }
+        } catch (_: Throwable) {
+        } finally {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    drm?.close()
+                } else {
+                    @Suppress("DEPRECATION")
+                    drm?.release()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+
+        val androidId = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ANDROID_ID
+        ) ?: ""
+        val fallbackRaw = "$androidId|${Build.BRAND}|${Build.MODEL}|${Build.BOARD}|${Build.HARDWARE}"
+        return sha256Hex(fallbackRaw.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            sb.append(String.format("%02x", b))
+        }
+        return sb.toString()
     }
 
     private fun handleThermalCall(call: MethodCall, result: MethodChannel.Result) {

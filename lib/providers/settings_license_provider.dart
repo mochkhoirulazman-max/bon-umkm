@@ -6,11 +6,26 @@ import 'package:flutter/services.dart';
 import '../core/constants/app_constants.dart';
 import '../data/models/app_settings_models.dart';
 import '../data/repositories/business_repo.dart';
+import '../services/customer_sync_service.dart';
+import '../services/license_service.dart';
+import 'license_state_helper.dart';
 
 class SettingsLicenseProvider extends ChangeNotifier {
-  SettingsLicenseProvider(this._businessRepo);
+  SettingsLicenseProvider(
+    this._businessRepo, {
+    LicenseService? licenseService,
+    CustomerSyncService? customerSyncService,
+  }) : _licenseService = licenseService ?? LicenseService() {
+    _licenseHelper = LicenseStateHelper(
+      _businessRepo,
+      _licenseService,
+      customerSyncService ?? CustomerSyncService(),
+    );
+  }
 
   final BusinessRepository _businessRepo;
+  final LicenseService _licenseService;
+  late final LicenseStateHelper _licenseHelper;
 
   static const String _themeKey = 'theme_mode';
   static const String _hideBalanceKey = 'hide_balance';
@@ -58,7 +73,7 @@ class SettingsLicenseProvider extends ChangeNotifier {
   Set<String> _seenTours = <String>{};
   List<String> _operators = <String>[AppConstants.defaultOperatorName];
   String _activeOperator = AppConstants.defaultOperatorName;
-  bool _isPro = false;
+  LicenseStatusSnapshot _license = const LicenseStatusSnapshot();
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -80,14 +95,23 @@ class SettingsLicenseProvider extends ChangeNotifier {
   String? get lastDriveBackupAt => _lastDriveBackupAt;
   List<String> get operators => _operators;
   String get activeOperator => _activeOperator;
-  bool get isPro => _isPro;
+
+  LicenseStatusSnapshot get licenseState => _license;
+  String get deviceId => _license.deviceId;
+  String get proPlan => _license.proPlan;
+  bool get hasProAccess => _license.hasProAccess;
+  bool get isPro => _license.hasProAccess;
+  bool get hasUsedTrial => _license.hasUsedTrial;
+  bool get isTrialActive => _license.isTrialActive;
+  int get trialDaysRemaining => _license.trialDaysRemaining;
+  bool get isClockTampered => _license.isClockTampered;
+  String get clockWarning => _license.clockWarning;
+  bool get isRevoked => _license.isRevoked;
 
   bool hasSeenTour(String key) => _seenTours.contains(key);
 
   void triggerLightHaptic() {
-    if (_hapticEnabled) {
-      HapticFeedback.selectionClick();
-    }
+    if (_hapticEnabled) HapticFeedback.selectionClick();
   }
 
   Future<void> load({bool applyLaunchHideBalance = true}) async {
@@ -113,7 +137,6 @@ class SettingsLicenseProvider extends ChangeNotifier {
     final savedAutoLock = await _businessRepo.getSetting(_autoLockKey);
     final savedDriveAt = await _businessRepo.getSetting(_lastDriveBackupKey);
     final savedToursJson = await _businessRepo.getSetting(_seenToursKey);
-    final savedIsPro = await _businessRepo.getSetting('is_pro');
 
     _themeMode = savedTheme == 'dark' ? ThemeMode.dark : ThemeMode.light;
     _defaultHideBalanceOnLaunch = savedDefaultHide == '1';
@@ -125,7 +148,9 @@ class SettingsLicenseProvider extends ChangeNotifier {
     _enableTaxKurModule = savedTaxKur == null || savedTaxKur == '1';
     _wallpaperPreset = WallpaperPreset.fromCode(savedPreset);
     _customWallpaperPath =
-        (savedWallPath != null && savedWallPath.isNotEmpty) ? savedWallPath : null;
+        (savedWallPath != null && savedWallPath.isNotEmpty)
+            ? savedWallPath
+            : null;
     _cardOpacity = (double.tryParse(savedOpacity ?? '') ?? 0.94).clamp(
       0.75,
       1.0,
@@ -143,7 +168,6 @@ class SettingsLicenseProvider extends ChangeNotifier {
     _autoLockTimeout = AutoLockTimeout.fromCode(savedAutoLock);
     _lastDriveBackupAt =
         (savedDriveAt != null && savedDriveAt.isNotEmpty) ? savedDriveAt : null;
-    _isPro = savedIsPro == '1' || savedIsPro == 'true';
 
     _seenTours = <String>{};
     if (savedToursJson != null && savedToursJson.isNotEmpty) {
@@ -161,9 +185,7 @@ class SettingsLicenseProvider extends ChangeNotifier {
             .map((e) => e.toString().trim())
             .where((e) => e.isNotEmpty)
             .toList();
-        if (parsed.isNotEmpty) {
-          _operators = parsed;
-        }
+        if (parsed.isNotEmpty) _operators = parsed;
       }
     }
     if (!_operators.contains(AppConstants.defaultOperatorName)) {
@@ -172,7 +194,81 @@ class SettingsLicenseProvider extends ChangeNotifier {
     _activeOperator = (savedActiveOp != null && _operators.contains(savedActiveOp))
         ? savedActiveOp
         : AppConstants.defaultOperatorName;
+
+    _license = await _licenseHelper.loadSnapshot();
     notifyListeners();
+  }
+
+  Future<String?> activateTrial14Days() async {
+    if (_license.hasUsedTrial) {
+      return 'Uji coba gratis 14 hari sudah pernah digunakan di perangkat ini.';
+    }
+    if (_license.isClockTampered) {
+      return _license.clockWarning;
+    }
+    final now = DateTime.now().toUtc();
+    final expires = now.add(const Duration(days: 14));
+    await _licenseHelper.persistTrial(
+      startedAt: now.toIso8601String(),
+      expiresAt: expires.toIso8601String(),
+    );
+    _license = await _licenseHelper.loadSnapshot();
+    notifyListeners();
+    return null;
+  }
+
+  Future<LicenseVerificationResult> activateLicenseCode(String rawCode) async {
+    final currentDid = _license.deviceId.isNotEmpty
+        ? _license.deviceId
+        : await _licenseService.getOrCreateDeviceId();
+    final res = await LicenseService.verifyLicenseCode(
+      rawCode: rawCode,
+      currentDeviceId: currentDid,
+    );
+    if (!res.isValid) return res;
+
+    await _licenseHelper.persistActiveLicense(
+      plan: res.plan ?? 'bon_pro_yearly',
+      licenseCode: rawCode.trim().toUpperCase(),
+      expiresAt: res.expiresAt,
+    );
+    _license = await _licenseHelper.loadSnapshot();
+    notifyListeners();
+    return res;
+  }
+
+  Future<void> activatePlayStoreEntitlement(String productId) async {
+    final now = DateTime.now().toUtc();
+    DateTime? expiresAt;
+    if (productId == 'bon_pro_monthly') {
+      expiresAt = now.add(const Duration(days: 32));
+    } else if (productId == 'bon_pro_yearly') {
+      expiresAt = now.add(const Duration(days: 367));
+    }
+    await _licenseHelper.persistActiveLicense(
+      plan: productId,
+      expiresAt: expiresAt,
+    );
+    _license = await _licenseHelper.loadSnapshot();
+    notifyListeners();
+  }
+
+  Future<RemoteLicenseSyncResult?> syncWithAllAdmin({
+    required String businessName,
+    String ownerName = '',
+    String waNumber = '',
+  }) async {
+    final result = await _licenseHelper.syncWithServer(
+      current: _license,
+      businessName: businessName,
+      ownerName: ownerName,
+      waNumber: waNumber,
+    );
+    if (result.changed) {
+      _license = await _licenseHelper.loadSnapshot();
+      notifyListeners();
+    }
+    return result.remote;
   }
 
   Future<void> setDarkMode(bool enabled) async {
@@ -197,9 +293,7 @@ class SettingsLicenseProvider extends ChangeNotifier {
       _defaultHideBalanceKey,
       enabled ? '1' : '0',
     );
-    if (enabled) {
-      await _businessRepo.setSetting(_hideBalanceKey, '1');
-    }
+    if (enabled) await _businessRepo.setSetting(_hideBalanceKey, '1');
   }
 
   Future<void> setEnableStockModule(bool enabled) async {

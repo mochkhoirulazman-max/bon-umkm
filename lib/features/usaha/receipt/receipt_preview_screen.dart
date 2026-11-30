@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/bon_colors.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../data/models/receipt.dart';
 import '../../../providers/business_provider.dart';
 import '../../../providers/product_receipt_provider.dart';
@@ -52,6 +53,12 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
   }
 
   Future<void> _exportPdf() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Ekspor Nota PDF Resmi',
+    )) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       final biz = context.read<BusinessProvider>().activeBusiness;
@@ -78,6 +85,12 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
   }
 
   Future<void> _printThermal() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Cetak Printer Thermal Bluetooth',
+    )) {
+      return;
+    }
     final settings = context.read<SettingsLicenseProvider>();
     var mac = settings.printerAddress;
     if (mac == null || mac.isEmpty) {
@@ -211,7 +224,16 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _exportPdf,
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                  label: const Text('Ekspor PDF'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Ekspor PDF'),
+                      if (!isPro) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -219,7 +241,16 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _printThermal,
                   icon: const Icon(Icons.print_outlined, size: 18),
-                  label: const Text('Thermal BT'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Thermal BT'),
+                      if (!isPro) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],

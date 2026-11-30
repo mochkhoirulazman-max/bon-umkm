@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/bon_colors.dart';
 import '../../../core/utils/image_storage_helper.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../data/models/product.dart';
 import '../../../providers/business_provider.dart';
 import '../../../providers/product_receipt_provider.dart';
+import '../../../providers/settings_license_provider.dart';
 import 'barcode_scanner_screen.dart';
 import 'widgets/product_form_widgets.dart';
 
@@ -115,6 +117,12 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
   }
 
   Future<void> _scanSku() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Scan Barcode Kamera',
+    )) {
+      return;
+    }
     final code = await BarcodeScannerScreen.scan(context);
     if (code != null && mounted) {
       setState(() => _skuCtrl.text = code);
@@ -174,6 +182,17 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
         );
         await provider.updateProduct(result);
       } else {
+        final hasPro = context.read<SettingsLicenseProvider>().hasProAccess;
+        if (!ProGateHelper.canAddProduct(
+          hasProAccess: hasPro,
+          currentActiveCount: provider.products.length,
+        )) {
+          ProGateHelper.requirePro(
+            context,
+            featureName: 'Katalog Produk Tanpa Batas',
+          );
+          return;
+        }
         result = await provider.createProduct(
           businessId: bizId,
           nama: nama,

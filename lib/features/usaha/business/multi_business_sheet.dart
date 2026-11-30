@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/bon_colors.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../core/widgets/bon_card.dart';
 import '../../../providers/business_provider.dart';
+import '../../../providers/settings_license_provider.dart';
 import 'business_form_sheet.dart';
 import 'consolidated_summary_screen.dart';
 
@@ -22,6 +24,7 @@ class MultiBusinessSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bizProvider = context.watch<BusinessProvider>();
+    final hasPro = context.watch<SettingsLicenseProvider>().hasProAccess;
     final businesses = bizProvider.businesses;
     final activeId = bizProvider.activeBusiness?.id;
     final textSecondary = BonColors.textSecondaryOf(context);
@@ -57,11 +60,32 @@ class MultiBusinessSheet extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: () {
+                    if (!ProGateHelper.canAddBusiness(
+                      hasProAccess: hasPro,
+                      currentCount: businesses.length,
+                    )) {
+                      ProGateHelper.requirePro(
+                        context,
+                        featureName: 'Multi-Usaha & Cabang',
+                        reason:
+                            'Paket Gratis mencakup 1 profil usaha. Upgrade BON PRO untuk kelola banyak cabang.',
+                      );
+                      return;
+                    }
                     Navigator.pop(context);
                     BusinessFormSheet.show(context);
                   },
                   icon: const Icon(Icons.add_business_outlined, size: 18),
-                  label: const Text('Tambah'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Tambah'),
+                      if (!hasPro && businesses.isNotEmpty) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -122,6 +146,12 @@ class MultiBusinessSheet extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () {
+                if (!ProGateHelper.requirePro(
+                  context,
+                  featureName: 'Ringkasan Gabungan Multi-Usaha',
+                )) {
+                  return;
+                }
                 Navigator.pop(context);
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -130,7 +160,18 @@ class MultiBusinessSheet extends StatelessWidget {
                 );
               },
               icon: const Icon(Icons.analytics_outlined, size: 18),
-              label: const Text('Lihat Ringkasan Gabungan Semua Usaha'),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Flexible(
+                    child: Text('Lihat Ringkasan Gabungan Semua Usaha'),
+                  ),
+                  if (!hasPro) ...<Widget>[
+                    const SizedBox(width: 6),
+                    const ProCrownMiniBadge(compact: true),
+                  ],
+                ],
+              ),
             ),
           ],
         ),

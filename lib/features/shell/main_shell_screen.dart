@@ -11,6 +11,7 @@ import '../../providers/undo_controller.dart';
 import '../home/home_screen.dart';
 import '../kasbon/kasbon_screen.dart';
 import '../laporan/laporan_screen.dart';
+import '../paywall/paywall_screen.dart';
 import '../settings/settings_screen.dart';
 import '../usaha/business/multi_business_sheet.dart';
 import '../usaha/usaha_hub_screen.dart';
@@ -59,29 +60,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  void _showProPreviewDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: <Widget>[
-            Icon(Icons.workspace_premium_rounded, color: BonColors.proCrownStart),
-            SizedBox(width: 8),
-            Text('BON PRO'),
-          ],
-        ),
-        content: const Text(
-          'Paket BON PRO (Multi-Usaha, Nota tanpa watermark, Printer Thermal '
-          'Bluetooth, Ekspor PDF KUR & Excel, Auto-Backup Drive) akan hadir '
-          'lengkap di Fase 5.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
+  void _openPaywall() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PaywallScreen()),
     );
   }
 
@@ -280,7 +261,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             tooltip: 'Panduan Halaman Ini',
             visualDensity: VisualDensity.compact,
           ),
-          CrownBadgeButton(isPro: isPro, onTap: _showProPreviewDialog),
+          CrownBadgeButton(isPro: isPro, onTap: _openPaywall),
           IconButton(
             onPressed: () {
               Navigator.of(context).push(

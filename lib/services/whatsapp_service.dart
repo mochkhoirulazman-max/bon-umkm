@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -80,11 +81,31 @@ class WhatsAppService {
   }) async {
     final normalized = normalizePhone(phone);
     final encoded = Uri.encodeComponent(message);
-    final url = normalized.isNotEmpty
-        ? 'https://wa.me/$normalized?text=$encoded'
-        : 'https://wa.me/?text=$encoded';
-    final uri = Uri.parse(url);
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
+    final candidates = normalized.isNotEmpty
+        ? <String>[
+            'whatsapp://send?phone=$normalized&text=$encoded',
+            'https://wa.me/$normalized?text=$encoded',
+            'https://api.whatsapp.com/send?phone=$normalized&text=$encoded',
+          ]
+        : <String>[
+            'whatsapp://send?text=$encoded',
+            'https://wa.me/?text=$encoded',
+            'https://api.whatsapp.com/send?text=$encoded',
+          ];
+
+    for (final rawUrl in candidates) {
+      try {
+        final ok = await launchUrl(
+          Uri.parse(rawUrl),
+          mode: LaunchMode.externalApplication,
+        );
+        if (ok) return true;
+      } catch (_) {
+        // Lanjut ke lapisan URL berikutnya.
+      }
+    }
+    await Clipboard.setData(ClipboardData(text: message));
+    return false;
   }
 
   static Future<String?> captureBoundaryToPng(

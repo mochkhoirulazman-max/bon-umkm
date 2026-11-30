@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/business.dart';
 import '../../data/models/report_models.dart';
@@ -145,6 +146,12 @@ class _LaporanScreenState extends State<LaporanScreen>
   }
 
   Future<void> _exportPdf(Business? biz) async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Ekspor PDF Resmi',
+    )) {
+      return;
+    }
     if (biz == null) return;
     try {
       await context.read<ReportProvider>().exportPeriodPdf(biz);
@@ -157,6 +164,12 @@ class _LaporanScreenState extends State<LaporanScreen>
   }
 
   Future<void> _exportExcel(Business? biz) async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Ekspor Excel (.xlsx) Multi-Sheet',
+    )) {
+      return;
+    }
     if (biz == null) return;
     try {
       await context.read<ReportProvider>().exportExcel(biz);
@@ -169,6 +182,12 @@ class _LaporanScreenState extends State<LaporanScreen>
   }
 
   Future<void> _exportKurPdf(Business? biz, int months) async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Paket PDF Siap KUR',
+    )) {
+      return;
+    }
     if (biz == null) return;
     try {
       await context.read<ReportProvider>().exportKurPdf(biz, months: months);
@@ -191,6 +210,9 @@ class _LaporanScreenState extends State<LaporanScreen>
     );
     final enableTaxKur = context.select<SettingsLicenseProvider, bool>(
       (p) => p.enableTaxKurModule,
+    );
+    final hasPro = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.hasProAccess,
     );
     final subTabs = <String>[
       ..._baseSubTabs,
@@ -221,7 +243,16 @@ class _LaporanScreenState extends State<LaporanScreen>
                 child: OutlinedButton.icon(
                   onPressed: isExporting ? null : () => _exportPdf(biz),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-                  label: const Text('Ekspor PDF Resmi'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Ekspor PDF Resmi'),
+                      if (!hasPro) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -229,7 +260,16 @@ class _LaporanScreenState extends State<LaporanScreen>
                 child: ElevatedButton.icon(
                   onPressed: isExporting ? null : () => _exportExcel(biz),
                   icon: const Icon(Icons.table_chart_outlined, size: 17),
-                  label: const Text('Ekspor Excel'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Ekspor Excel'),
+                      if (!hasPro) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -271,8 +311,18 @@ class _LaporanScreenState extends State<LaporanScreen>
                     separatorBuilder: (_, __) => const SizedBox(width: 6),
                     itemBuilder: (context, index) {
                       final selected = safeTabIndex == index;
+                      final proLocked = !hasPro && index >= 3;
                       return ChoiceChip(
-                        label: Text(subTabs[index]),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(subTabs[index]),
+                            if (proLocked) ...<Widget>[
+                              const SizedBox(width: 4),
+                              const ProCrownMiniBadge(compact: true),
+                            ],
+                          ],
+                        ),
                         selected: selected,
                         visualDensity: VisualDensity.compact,
                         selectedColor:
@@ -284,7 +334,16 @@ class _LaporanScreenState extends State<LaporanScreen>
                               ? BonColors.emeraldStart
                               : textSecondary,
                         ),
-                        onSelected: (_) => setState(() => _subTabIndex = index),
+                        onSelected: (_) {
+                          if (index >= 3 &&
+                              !ProGateHelper.requirePro(
+                                context,
+                                featureName: subTabs[index],
+                              )) {
+                            return;
+                          }
+                          setState(() => _subTabIndex = index);
+                        },
                       );
                     },
                   ),

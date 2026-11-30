@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/date_helper.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../providers/app_refresh_coordinator.dart';
 import '../../providers/settings_license_provider.dart';
@@ -145,6 +146,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 
   Future<void> _signInDrive() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Auto-Backup Google Drive',
+      reason:
+          'Backup Lokal .bonbak gratis selamanya. Cadangan cloud Google Drive adalah fitur BON PRO.',
+    )) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       final drive = context.read<GoogleDriveBackupService>();
@@ -173,6 +182,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 
   Future<void> _backupToDrive() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Auto-Backup Google Drive',
+    )) {
+      return;
+    }
     final password = await BackupPasswordDialog.promptCreatePassword(context);
     if (password == null || !mounted) return;
 
@@ -204,6 +219,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 
   Future<void> _restoreFromDrive() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Restore dari Google Drive',
+    )) {
+      return;
+    }
     final password = await BackupPasswordDialog.promptUnlockPassword(
       context,
       sourceLabel: 'Google Drive (drive.appdata)',
@@ -252,6 +273,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   Widget build(BuildContext context) {
     final lastDriveAt = context.select<SettingsLicenseProvider, String?>(
       (p) => p.lastDriveBackupAt,
+    );
+    final hasPro = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.hasProAccess,
     );
     final textSecondary = BonColors.textSecondaryOf(context);
 
@@ -338,6 +362,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                     ),
                   ],
                 ),
+                if (!hasPro) ...<Widget>[
+                  const SizedBox(height: 6),
+                  const ProCrownMiniBadge(),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   'File disimpan tersembunyi khusus aplikasi di Google Drive Anda — tidak terlihat di folder umum & tidak bisa diedit sembarangan.',

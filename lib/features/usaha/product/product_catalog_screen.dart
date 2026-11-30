@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/bon_colors.dart';
 import '../../../core/theme/bon_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../core/widgets/bon_card.dart';
 import '../../../data/models/product.dart';
 import '../../../providers/product_receipt_provider.dart';
+import '../../../providers/settings_license_provider.dart';
 import 'barcode_scanner_screen.dart';
 import 'product_form_sheet.dart';
 import 'stock_action_sheets.dart';
@@ -30,6 +32,12 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
   }
 
   Future<void> _scanSearch() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Scan Barcode Kamera',
+    )) {
+      return;
+    }
     final code = await BarcodeScannerScreen.scan(context);
     if (code == null || !mounted) return;
     _searchCtrl.text = code;
@@ -43,6 +51,9 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
     );
     final onlyLowStock = context.select<ProductReceiptProvider, bool>(
       (p) => p.onlyLowStock,
+    );
+    final hasPro = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.hasProAccess,
     );
     final textSecondary = BonColors.textSecondaryOf(context);
 
@@ -58,11 +69,34 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ProductFormSheet.show(context),
+        onPressed: () {
+          if (!ProGateHelper.canAddProduct(
+            hasProAccess: hasPro,
+            currentActiveCount: products.length,
+          )) {
+            ProGateHelper.requirePro(
+              context,
+              featureName: 'Katalog Produk Tanpa Batas',
+              reason:
+                  'Mode Gratis dibatasi maksimal 20 produk aktif. Upgrade BON PRO untuk produk tanpa batas.',
+            );
+            return;
+          }
+          ProductFormSheet.show(context);
+        },
         backgroundColor: BonColors.emeraldStart,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Tambah Produk'),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Text('Tambah Produk'),
+            if (!hasPro && products.length >= 20) ...<Widget>[
+              const SizedBox(width: 6),
+              const ProCrownMiniBadge(compact: true),
+            ],
+          ],
+        ),
       ),
       body: Column(
         children: <Widget>[

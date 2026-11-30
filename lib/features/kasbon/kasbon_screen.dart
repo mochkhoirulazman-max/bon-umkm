@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/date_helper.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/debt.dart';
@@ -114,6 +115,14 @@ class _KasbonScreenState extends State<KasbonScreen>
   }
 
   Future<void> _sendQuickWa(DebtWithContact item) async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Kirim WA Tagihan 1-Klik',
+      reason:
+          'Di mode Gratis Anda bisa menyalin teks tagihan dari detail kasbon. Kirim WA 1-Klik adalah fitur BON PRO.',
+    )) {
+      return;
+    }
     final debtProvider = context.read<DebtProvider>();
     final bizName =
         context.read<BusinessProvider>().activeBusiness?.nama ?? 'Usaha Saya';

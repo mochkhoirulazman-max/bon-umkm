@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/bon_colors.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../core/widgets/bon_card.dart';
 import '../../../providers/business_provider.dart';
 import '../../../providers/settings_license_provider.dart';
@@ -66,6 +67,12 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
   }
 
   Future<void> _testPrint(String macAddress) async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Cetak Printer Thermal Bluetooth',
+    )) {
+      return;
+    }
     final bizName =
         context.read<BusinessProvider>().activeBusiness?.nama ?? 'Usaha Saya';
     final widthMm = context.read<SettingsLicenseProvider>().printerPaperWidthMm;

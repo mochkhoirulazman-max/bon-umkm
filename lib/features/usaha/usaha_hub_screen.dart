@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../core/widgets/spotlight_guide.dart';
 import '../../providers/product_receipt_provider.dart';
@@ -119,6 +120,9 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
     final enableReceipt = context.select<SettingsLicenseProvider, bool>(
       (p) => p.enableReceiptModule,
     );
+    final hasPro = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.hasProAccess,
+    );
 
     final tiles = <_BentoTile>[
       if (enableReceipt) ...< _BentoTile>[
@@ -197,22 +201,40 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
         subtitle: 'Hitung fisik tutup kas',
         icon: Icons.fact_check_rounded,
         color: BonColors.income,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const CashOpnameScreen(),
-          ),
-        ),
+        isProLocked: !hasPro,
+        onTap: () {
+          if (!ProGateHelper.requirePro(
+            context,
+            featureName: 'Cash Opname Laci Pecahan',
+          )) {
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CashOpnameScreen(),
+            ),
+          );
+        },
       ),
       _BentoTile(
         title: 'Printer Thermal BT',
         subtitle: 'Struk Bluetooth 58 / 80mm',
         icon: Icons.print_rounded,
         color: BonColors.emeraldStart,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const ThermalPrinterScreen(),
-          ),
-        ),
+        isProLocked: !hasPro,
+        onTap: () {
+          if (!ProGateHelper.requirePro(
+            context,
+            featureName: 'Cetak Printer Thermal Bluetooth',
+          )) {
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ThermalPrinterScreen(),
+            ),
+          );
+        },
       ),
       _BentoTile(
         title: 'Transaksi Rutin',
@@ -291,7 +313,9 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
                             color: BonColors.receivable,
                           ),
                         ),
-                      ),
+                      )
+                    else if (item.isProLocked)
+                      const ProCrownMiniBadge(compact: true),
                   ],
                 ),
                 Column(
@@ -333,6 +357,7 @@ class _BentoTile {
     required this.color,
     required this.onTap,
     this.badgeText,
+    this.isProLocked = false,
   });
 
   final GlobalKey? key;
@@ -342,4 +367,5 @@ class _BentoTile {
   final Color color;
   final VoidCallback onTap;
   final String? badgeText;
+  final bool isProLocked;
 }

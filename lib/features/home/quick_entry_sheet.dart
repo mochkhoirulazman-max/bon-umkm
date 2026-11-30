@@ -7,6 +7,7 @@ import '../../core/theme/bon_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_helper.dart';
 import '../../core/utils/image_storage_helper.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/calculator_numpad.dart';
 import '../../data/models/transaction.dart';
 import '../../providers/business_provider.dart';
@@ -335,18 +336,37 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
-                          onPressed: () =>
-                              setState(() => _showMdr = !_showMdr),
+                          onPressed: () {
+                            if (!_showMdr &&
+                                !ProGateHelper.requirePro(
+                                  context,
+                                  featureName: 'Potongan Biaya MDR QRIS/Admin',
+                                )) {
+                              return;
+                            }
+                            setState(() => _showMdr = !_showMdr);
+                          },
                           icon: Icon(
                             _showMdr
                                 ? Icons.expand_less_rounded
                                 : Icons.percent_rounded,
                             size: 18,
                           ),
-                          label: Text(
-                            _showMdr
-                                ? 'Tutup Potongan MDR / Admin'
-                                : 'Tambah Biaya MDR / Admin (Opsional)',
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                _showMdr
+                                    ? 'Tutup Potongan MDR / Admin'
+                                    : 'Tambah Biaya MDR / Admin',
+                              ),
+                              if (!context
+                                  .watch<SettingsLicenseProvider>()
+                                  .hasProAccess) ...<Widget>[
+                                const SizedBox(width: 6),
+                                const ProCrownMiniBadge(compact: true),
+                              ],
+                            ],
                           ),
                         ),
                       ),

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/bon_colors.dart';
 import '../../core/theme/bon_theme.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../data/models/wallet.dart';
 import '../../providers/business_provider.dart';
@@ -20,7 +21,9 @@ class WalletManagementScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final wallets = context.watch<CashbookProvider>().wallets;
     final totalKas = context.watch<CashbookProvider>().totalKas;
-    final hideBalance = context.watch<SettingsLicenseProvider>().hideBalance;
+    final settings = context.watch<SettingsLicenseProvider>();
+    final hideBalance = settings.hideBalance;
+    final hasPro = settings.hasProAccess;
     final textSecondary = BonColors.textSecondaryOf(context);
 
     return Scaffold(
@@ -35,11 +38,34 @@ class WalletManagementScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddWalletSheet(context),
+        onPressed: () {
+          if (!ProGateHelper.canAddWallet(
+            hasProAccess: hasPro,
+            currentCount: wallets.length,
+          )) {
+            ProGateHelper.requirePro(
+              context,
+              featureName: 'Multi-Dompet (Bank & QRIS)',
+              reason:
+                  'Paket Gratis mencakup 1 dompet utama (Laci Tunai). Upgrade BON PRO untuk tambah dompet Bank, E-Wallet & QRIS.',
+            );
+            return;
+          }
+          _showAddWalletSheet(context);
+        },
         backgroundColor: BonColors.emeraldStart,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Tambah Dompet'),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Text('Tambah Dompet'),
+            if (!hasPro && wallets.isNotEmpty) ...<Widget>[
+              const SizedBox(width: 6),
+              const ProCrownMiniBadge(compact: true),
+            ],
+          ],
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -78,13 +104,28 @@ class WalletManagementScreen extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () {
+                    if (!ProGateHelper.requirePro(
+                      context,
+                      featureName: 'Cash Opname Pecahan',
+                    )) {
+                      return;
+                    }
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const CashOpnameScreen(),
                       ),
                     );
                   },
-                  child: const Text('Opname'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Text('Opname'),
+                      if (!hasPro) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const ProCrownMiniBadge(compact: true),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),

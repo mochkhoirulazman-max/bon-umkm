@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../data/models/app_settings_models.dart';
 import '../../providers/settings_license_provider.dart';
@@ -97,6 +98,15 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   }
 
   Future<void> _toggleBiometric(bool enable) async {
+    if (enable &&
+        !ProGateHelper.requirePro(
+          context,
+          featureName: 'Kunci Biometrik (Sidik Jari / Wajah)',
+          reason:
+              'Kunci PIN 4–6 digit gratis selamanya. Buka kunci Biometrik merupakan fitur BON PRO.',
+        )) {
+      return;
+    }
     final lock = context.read<AppLockService>();
     if (!_pinEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -166,9 +176,19 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           secondary: const Icon(Icons.fingerprint_rounded),
-                          title: const Text(
-                            'Buka Kunci Biometrik',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          title: Row(
+                            children: <Widget>[
+                              const Flexible(
+                                child: Text(
+                                  'Buka Kunci Biometrik',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              if (!settings.hasProAccess) ...<Widget>[
+                                const SizedBox(width: 6),
+                                const ProCrownMiniBadge(compact: true),
+                              ],
+                            ],
                           ),
                           subtitle: Text(
                             _bioAvailable

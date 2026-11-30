@@ -2,15 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/utils/pro_gate_helper.dart';
 import '../../../../data/models/contact.dart';
 import '../../../../data/models/receipt.dart';
 import '../../../../providers/business_provider.dart';
 import '../../../../providers/debt_provider.dart';
+import '../../../../providers/settings_license_provider.dart';
 
 class QuickCreateCustomerDialog {
   QuickCreateCustomerDialog._();
 
   static Future<ContactWithBalance?> show(BuildContext context) async {
+    final hasPro = context.read<SettingsLicenseProvider>().hasProAccess;
+    final contactCount = context.read<DebtProvider>().contacts.length;
+    if (!ProGateHelper.canAddContact(
+      hasProAccess: hasPro,
+      currentActiveCount: contactCount,
+    )) {
+      ProGateHelper.requirePro(
+        context,
+        featureName: 'Kontak Pelanggan Tanpa Batas',
+        reason: 'Mode Gratis dibatasi maksimal 15 kontak aktif.',
+      );
+      return null;
+    }
     final nameCtrl = TextEditingController();
     final waCtrl = TextEditingController();
     final created = await showDialog<ContactWithBalance>(

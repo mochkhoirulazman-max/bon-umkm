@@ -5,6 +5,7 @@ import '../../../core/theme/bon_colors.dart';
 import '../../../core/theme/bon_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_helper.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../core/widgets/searchable_picker.dart';
 import '../../../core/widgets/spotlight_guide.dart';
 import '../../../data/models/contact.dart';
@@ -130,6 +131,12 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
   }
 
   Future<void> _addByBarcode() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Scan Barcode Kamera',
+    )) {
+      return;
+    }
     final code = await BarcodeScannerScreen.scan(context);
     if (code == null || !mounted) return;
     final prod = await context

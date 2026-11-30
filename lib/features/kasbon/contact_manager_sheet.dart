@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../data/models/contact.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/debt_provider.dart';
+import '../../providers/settings_license_provider.dart';
 
 class ContactManagerSheet extends StatelessWidget {
   const ContactManagerSheet({super.key});
@@ -56,7 +58,24 @@ class ContactManagerSheet extends StatelessWidget {
                     ),
                   ),
                   ElevatedButton.icon(
-                    onPressed: () => _showAddContactDialog(context),
+                    onPressed: () {
+                      final hasPro = context
+                          .read<SettingsLicenseProvider>()
+                          .hasProAccess;
+                      if (!ProGateHelper.canAddContact(
+                        hasProAccess: hasPro,
+                        currentActiveCount: contacts.length,
+                      )) {
+                        ProGateHelper.requirePro(
+                          context,
+                          featureName: 'Kontak Kasbon Tanpa Batas',
+                          reason:
+                              'Mode Gratis dibatasi maksimal 15 kontak aktif. Upgrade BON PRO untuk kontak tanpa batas.',
+                        );
+                        return;
+                      }
+                      _showAddContactDialog(context);
+                    },
                     icon: const Icon(Icons.person_add_outlined, size: 17),
                     label: const Text('Tambah'),
                     style: ElevatedButton.styleFrom(

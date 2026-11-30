@@ -7,8 +7,10 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/bon_colors.dart';
 import '../../../core/utils/image_storage_helper.dart';
+import '../../../core/utils/pro_gate_helper.dart';
 import '../../../data/models/business.dart';
 import '../../../providers/business_provider.dart';
+import '../../../providers/settings_license_provider.dart';
 
 class BusinessFormSheet extends StatefulWidget {
   const BusinessFormSheet({super.key, this.editBusiness});
@@ -73,6 +75,13 @@ class _BusinessFormSheetState extends State<BusinessFormSheet> {
   }
 
   Future<void> _pickLogo() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Logo Usaha Kustom',
+      reason: 'Logo toko pada Nota & PDF merupakan fitur BON PRO.',
+    )) {
+      return;
+    }
     final picker = ImagePicker();
     final file = await picker.pickImage(
       source: ImageSource.gallery,
@@ -112,6 +121,17 @@ class _BusinessFormSheetState extends State<BusinessFormSheet> {
         );
         await bizProvider.updateActiveBusinessProfile(updated);
       } else {
+        final hasPro = context.read<SettingsLicenseProvider>().hasProAccess;
+        if (!ProGateHelper.canAddBusiness(
+          hasProAccess: hasPro,
+          currentCount: bizProvider.businesses.length,
+        )) {
+          ProGateHelper.requirePro(
+            context,
+            featureName: 'Multi-Usaha & Cabang',
+          );
+          return;
+        }
         final saldoAwal = int.tryParse(_saldoCtrl.text.trim()) ?? 0;
         await bizProvider.createBranchBusiness(
           nama: nama,

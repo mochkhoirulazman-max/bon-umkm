@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_helper.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/searchable_picker.dart';
 import '../../data/models/contact.dart';
 import '../../data/models/debt.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/debt_provider.dart';
+import '../../providers/settings_license_provider.dart';
 
 class DebtFormSheet extends StatefulWidget {
   const DebtFormSheet({super.key, this.initialType = DebtType.piutang});
@@ -90,6 +92,20 @@ class _DebtFormSheetState extends State<DebtFormSheet> {
   Future<ContactWithBalance?> _showQuickCreateContact(
     BuildContext sheetCtx,
   ) async {
+    final hasPro = context.read<SettingsLicenseProvider>().hasProAccess;
+    final contactCount = context.read<DebtProvider>().contacts.length;
+    if (!ProGateHelper.canAddContact(
+      hasProAccess: hasPro,
+      currentActiveCount: contactCount,
+    )) {
+      ProGateHelper.requirePro(
+        sheetCtx,
+        featureName: 'Kontak Kasbon Tanpa Batas',
+        reason:
+            'Mode Gratis dibatasi maksimal 15 kontak aktif. Upgrade BON PRO untuk menambah kontak baru.',
+      );
+      return null;
+    }
     final nameCtrl = TextEditingController();
     final waCtrl = TextEditingController();
     var tipe = _jenis == DebtType.piutang

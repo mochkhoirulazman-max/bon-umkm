@@ -6,10 +6,12 @@ import '../../core/theme/bon_colors.dart';
 import '../../core/theme/bon_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_helper.dart';
+import '../../core/utils/pro_gate_helper.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../data/models/debt.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/debt_provider.dart';
+import '../../providers/settings_license_provider.dart';
 import '../../services/whatsapp_service.dart';
 import 'debt_payment_sheet.dart';
 import 'widgets/kasbon_share_card.dart';
@@ -71,6 +73,13 @@ class _DebtDetailSheetState extends State<DebtDetailSheet> {
   }
 
   Future<void> _sendWaDirect() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Kirim WA Tagihan 1-Klik',
+      reason: 'Gunakan Salin Teks secara gratis, atau upgrade BON PRO untuk Kirim WA 1-Klik.',
+    )) {
+      return;
+    }
     final bizName =
         context.read<BusinessProvider>().activeBusiness?.nama ?? 'Usaha Saya';
     final text = WhatsAppService.buildKasbonReminderText(
@@ -90,6 +99,12 @@ class _DebtDetailSheetState extends State<DebtDetailSheet> {
   }
 
   Future<void> _shareCardImage() async {
+    if (!ProGateHelper.requirePro(
+      context,
+      featureName: 'Bagikan Kartu Gambar Kasbon (PNG)',
+    )) {
+      return;
+    }
     setState(() => _sharingImage = true);
     try {
       await Future<void>.delayed(const Duration(milliseconds: 80));
@@ -223,7 +238,18 @@ class _DebtDetailSheetState extends State<DebtDetailSheet> {
                   child: ElevatedButton.icon(
                     onPressed: _sendWaDirect,
                     icon: const Icon(Icons.chat_rounded, size: 17),
-                    label: const Text('Kirim WA'),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Text('Kirim WA'),
+                        if (!context
+                            .watch<SettingsLicenseProvider>()
+                            .hasProAccess) ...<Widget>[
+                          const SizedBox(width: 4),
+                          const ProCrownMiniBadge(compact: true),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -234,10 +260,21 @@ class _DebtDetailSheetState extends State<DebtDetailSheet> {
               child: OutlinedButton.icon(
                 onPressed: _sharingImage ? null : _shareCardImage,
                 icon: const Icon(Icons.image_outlined, size: 18),
-                label: Text(
-                  _sharingImage
-                      ? 'Menyiapkan Gambar...'
-                      : 'Bagikan Kartu Gambar (PNG)',
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      _sharingImage
+                          ? 'Menyiapkan Gambar...'
+                          : 'Bagikan Kartu Gambar (PNG)',
+                    ),
+                    if (!context
+                        .watch<SettingsLicenseProvider>()
+                        .hasProAccess) ...<Widget>[
+                      const SizedBox(width: 6),
+                      const ProCrownMiniBadge(compact: true),
+                    ],
+                  ],
                 ),
               ),
             ),

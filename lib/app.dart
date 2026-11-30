@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import 'core/constants/build_flags.dart';
 import 'core/theme/bon_colors.dart';
 import 'core/theme/bon_theme.dart';
 import 'data/database/app_database.dart';
@@ -30,7 +31,10 @@ import 'providers/settings_license_provider.dart';
 import 'providers/undo_controller.dart';
 import 'services/app_lock_service.dart';
 import 'services/backup_service.dart';
+import 'services/customer_sync_service.dart';
 import 'services/google_drive_backup_service.dart';
+import 'services/license_service.dart';
+import 'services/subscription_service.dart';
 
 class BonApp extends StatefulWidget {
   const BonApp({super.key});
@@ -56,6 +60,9 @@ class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
   late final AppLockService _appLockService;
   late final BackupService _backupService;
   late final GoogleDriveBackupService _driveService;
+  late final LicenseService _licenseService;
+  late final CustomerSyncService _customerSyncService;
+  late final SubscriptionService _subscriptionService;
   late final AppRefreshCoordinator _refreshCoordinator;
 
   late final UndoController _undoController;
@@ -92,12 +99,19 @@ class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
     _appLockService = AppLockService();
     _backupService = BackupService(_backupRepo);
     _driveService = GoogleDriveBackupService();
+    _licenseService = LicenseService();
+    _customerSyncService = CustomerSyncService();
+    _subscriptionService = SubscriptionService();
     _refreshCoordinator = AppRefreshCoordinator(
       refreshAll: _reloadAllAfterRestore,
     );
 
     _undoController = UndoController();
-    _settingsProvider = SettingsLicenseProvider(_businessRepo);
+    _settingsProvider = SettingsLicenseProvider(
+      _businessRepo,
+      licenseService: _licenseService,
+      customerSyncService: _customerSyncService,
+    );
     _reportProvider = ReportProvider(_reportRepo);
     _businessProvider = BusinessProvider(
       _businessRepo,
@@ -168,6 +182,27 @@ class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
         _lockGeneration++;
       });
     }
+
+    if (kIsPlayStoreBuild) {
+      await _subscriptionService.init(
+        onEntitled: (productId) async {
+          await _settingsProvider.activatePlayStoreEntitlement(productId);
+        },
+      );
+    }
+
+    // Background anti-clock HTTP Date check & AllADMIN sync (100% non-blocking).
+    _licenseService.fetchOnlineHttpDate().then((serverTime) {
+      if (serverTime != null && mounted) {
+        _settingsProvider.load(applyLaunchHideBalance: false);
+      }
+    });
+    if (activeBiz != null) {
+      _settingsProvider.syncWithAllAdmin(
+        businessName: activeBiz.nama,
+        waNumber: activeBiz.noWa,
+      );
+    }
   }
 
   Future<void> _reloadAllAfterRestore() async {
@@ -218,6 +253,7 @@ class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _subscriptionService.dispose();
     _undoController.dispose();
     _settingsProvider.dispose();
     _businessProvider.dispose();
@@ -236,6 +272,9 @@ class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
         Provider<AppLockService>.value(value: _appLockService),
         Provider<BackupService>.value(value: _backupService),
         Provider<GoogleDriveBackupService>.value(value: _driveService),
+        Provider<LicenseService>.value(value: _licenseService),
+        Provider<CustomerSyncService>.value(value: _customerSyncService),
+        Provider<SubscriptionService>.value(value: _subscriptionService),
         Provider<AppRefreshCoordinator>.value(value: _refreshCoordinator),
         Provider<UndoController>.value(value: _undoController),
         ChangeNotifierProvider<SettingsLicenseProvider>.value(
