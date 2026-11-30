@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/theme/bon_colors.dart';
+import '../../../data/models/receipt.dart';
+import '../../../providers/business_provider.dart';
+import '../../../providers/product_receipt_provider.dart';
+import '../../../providers/settings_license_provider.dart';
+import '../../../services/receipt_pdf_service.dart';
+import '../../../services/whatsapp_service.dart';
+import 'widgets/receipt_printable_card.dart';
+
+class ReceiptPreviewScreen extends StatefulWidget {
+  const ReceiptPreviewScreen({super.key, required this.data});
+
+  final ReceiptWithItems data;
+
+  @override
+  State<ReceiptPreviewScreen> createState() => _ReceiptPreviewScreenState();
+}
+
+class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
+  final GlobalKey _receiptKey = GlobalKey();
+  bool _busy = false;
+
+  Future<void> _sharePng() async {
+    setState(() => _busy = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final path = await WhatsAppService.captureBoundaryToPng(
+        _receiptKey,
+        filePrefix: widget.data.receipt.nomorBon,
+      );
+      if (path == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal membuat gambar nota.')),
+        );
+        return;
+      }
+      await WhatsAppService.shareFile(
+        filePath: path,
+        text: 'Nota Belanja ${widget.data.receipt.nomorBon}',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportPdf() async {
+    setState(() => _busy = true);
+    try {
+      final biz = context.read<BusinessProvider>().activeBusiness;
+      final isPro = context.read<SettingsLicenseProvider>().isPro;
+      final pdfPath = await ReceiptPdfService.generateReceiptPdf(
+        data: widget.data,
+        businessName: biz?.nama ?? 'Usaha Saya',
+        businessAddress: biz?.alamat ?? '',
+        businessWa: biz?.noWa ?? '',
+        isPro: isPro,
+      );
+      await WhatsAppService.shareFile(
+        filePath: pdfPath,
+        text: 'Nota PDF ${widget.data.receipt.nomorBon}',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal ekspor PDF: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showThermalInfo() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cetak Printer Thermal Bluetooth'),
+        content: const Text(
+          'Driver cetak ESC/POS untuk printer thermal Bluetooth 58mm / 80mm '
+          'sedang disiapkan dan akan diaktifkan penuh pada Fase 4.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmVoid() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Void Nota ${widget.data.receipt.nomorBon}?'),
+        content: const Text(
+          'Seluruh pemasukan dompet, catatan kasbon sisa, serta stok produk '
+          'terkait nota ini akan dikembalikan otomatis.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: BonColors.expense),
+            child: const Text('Ya, Void Nota'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await context.read<ProductReceiptProvider>().voidReceipt(
+      widget.data.receipt.id,
+      reason: 'Dibatalkan oleh pemilik',
+    );
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final biz = context.watch<BusinessProvider>().activeBusiness;
+    final isPro = context.watch<SettingsLicenseProvider>().isPro;
+    final isVoid = widget.data.receipt.isVoid;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.data.receipt.nomorBon),
+        actions: <Widget>[
+          if (!isVoid)
+            IconButton(
+              onPressed: _confirmVoid,
+              icon: const Icon(
+                Icons.block_rounded,
+                color: BonColors.expense,
+              ),
+              tooltip: 'Void Nota',
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: <Widget>[
+          Center(
+            child: ReceiptPrintableCard(
+              boundaryKey: _receiptKey,
+              business: biz,
+              data: widget.data,
+              isPro: isPro,
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: _busy ? null : _sharePng,
+              icon: const Icon(Icons.chat_rounded, size: 18),
+              label: const Text('Kirim Gambar Nota ke WhatsApp'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _exportPdf,
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: const Text('Ekspor PDF'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _showThermalInfo,
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: const Text('Thermal BT'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

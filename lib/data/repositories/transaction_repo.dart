@@ -259,6 +259,39 @@ class TransactionRepository {
         });
       }
 
+      // Roll back debt payment balance if this tx was a kasbon installment
+      final dpRows = await txn.query(
+        'debt_payments',
+        where: 'transaction_id = ?',
+        whereArgs: <Object>[transactionId],
+      );
+      for (final dp in dpRows) {
+        final debtId = dp['debt_id'] as String;
+        final paidAmt = (dp['nominal'] as int?) ?? 0;
+        final debtRows = await txn.query(
+          'debts',
+          where: 'id = ?',
+          whereArgs: <Object>[debtId],
+          limit: 1,
+        );
+        if (debtRows.isEmpty) continue;
+        final pokok = (debtRows.first['nominal_pokok'] as int?) ?? 0;
+        final curPaid = (debtRows.first['nominal_terbayar'] as int?) ?? 0;
+        final nextPaid = (curPaid - paidAmt).clamp(0, pokok);
+        final nextStatus = nextPaid <= 0
+            ? 'BELUM_LUNAS'
+            : (nextPaid >= pokok ? 'LUNAS' : 'CICIL');
+        await txn.update(
+          'debts',
+          <String, Object?>{
+            'nominal_terbayar': nextPaid,
+            'status': nextStatus,
+          },
+          where: 'id = ?',
+          whereArgs: <Object>[debtId],
+        );
+      }
+
       await _auditRepo.appendLog(
         txn,
         businessId: tx.businessId,

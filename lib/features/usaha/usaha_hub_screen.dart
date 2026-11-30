@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
 import '../../core/widgets/bon_card.dart';
+import '../../providers/product_receipt_provider.dart';
 import '../home/recurring_rules_screen.dart';
 import 'cash_opname_screen.dart';
+import 'product/hpp_calculator_screen.dart';
+import 'product/product_catalog_screen.dart';
+import 'receipt/receipt_builder_screen.dart';
+import 'receipt/receipt_history_screen.dart';
 import 'wallet_management_screen.dart';
 import 'wallet_transfer_sheet.dart';
 
@@ -19,24 +25,67 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
   @override
   bool get wantKeepAlive => true;
 
-  void _showComingSoon(String title, String phaseLabel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$title siap diaktifkan pada $phaseLabel.')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final textSecondary = BonColors.textSecondaryOf(context);
+    final lowStockCount = context.select<ProductReceiptProvider, int>(
+      (p) => p.lowStockCount,
+    );
 
     final tiles = <_BentoTile>[
+      _BentoTile(
+        title: 'Buat Nota / BON',
+        subtitle: 'Kirim WA & ekspor PDF',
+        icon: Icons.receipt_long_rounded,
+        color: BonColors.emeraldStart,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ReceiptBuilderScreen(),
+          ),
+        ),
+      ),
+      _BentoTile(
+        title: 'Riwayat Nota',
+        subtitle: 'Cek & void nota BON',
+        icon: Icons.history_edu_rounded,
+        color: BonColors.payable,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ReceiptHistoryScreen(),
+          ),
+        ),
+      ),
+      _BentoTile(
+        title: 'Katalog & Stok',
+        subtitle: lowStockCount > 0
+            ? '$lowStockCount produk stok menipis'
+            : 'Produk, barcode & restok',
+        icon: Icons.inventory_2_rounded,
+        color: lowStockCount > 0 ? BonColors.receivable : BonColors.prive,
+        badgeText: lowStockCount > 0 ? '$lowStockCount TIPIS' : null,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ProductCatalogScreen(),
+          ),
+        ),
+      ),
+      _BentoTile(
+        title: 'Kalkulator HPP',
+        subtitle: 'Hitung modal & margin',
+        icon: Icons.calculate_rounded,
+        color: BonColors.modal,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const HppCalculatorScreen(),
+          ),
+        ),
+      ),
       _BentoTile(
         title: 'Multi-Dompet',
         subtitle: 'Tunai, Bank & QRIS',
         icon: Icons.account_balance_wallet_rounded,
         color: BonColors.bankQris,
-        isReady: true,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const WalletManagementScreen(),
@@ -47,8 +96,7 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
         title: 'Pindah Saldo',
         subtitle: 'Cairkan QRIS / transfer',
         icon: Icons.swap_horiz_rounded,
-        color: BonColors.emeraldStart,
-        isReady: true,
+        color: BonColors.emeraldEnd,
         onTap: () => WalletTransferSheet.show(context),
       ),
       _BentoTile(
@@ -56,7 +104,6 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
         subtitle: 'Hitung fisik tutup kas',
         icon: Icons.fact_check_rounded,
         color: BonColors.income,
-        isReady: true,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const CashOpnameScreen(),
@@ -68,28 +115,11 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
         subtitle: 'Sewa, listrik & cicilan',
         icon: Icons.event_repeat_rounded,
         color: BonColors.receivable,
-        isReady: true,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const RecurringRulesScreen(),
           ),
         ),
-      ),
-      _BentoTile(
-        title: 'Buat Nota / BON',
-        subtitle: 'Kirim WA & cetak thermal',
-        icon: Icons.receipt_long_rounded,
-        color: BonColors.payable,
-        isReady: false,
-        onTap: () => _showComingSoon('Pembuat Nota Digital (BON)', 'Fase 2'),
-      ),
-      _BentoTile(
-        title: 'Katalog & HPP',
-        subtitle: 'Stok produk & margin',
-        icon: Icons.inventory_2_rounded,
-        color: BonColors.prive,
-        isReady: false,
-        onTap: () => _showComingSoon('Katalog Produk & Kalkulator HPP', 'Fase 2'),
       ),
     ];
 
@@ -123,22 +153,22 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
                     child: Icon(item.icon, color: item.color, size: 22),
                   ),
                   const Spacer(),
-                  if (!item.isReady)
+                  if (item.badgeText != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: textSecondary.withValues(alpha: 0.12),
+                        color: BonColors.receivable.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'FASE 2',
-                        style: TextStyle(
+                        item.badgeText!,
+                        style: const TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
-                          color: textSecondary,
+                          color: BonColors.receivable,
                         ),
                       ),
                     ),
@@ -179,14 +209,14 @@ class _BentoTile {
     required this.subtitle,
     required this.icon,
     required this.color,
-    required this.isReady,
     required this.onTap,
+    this.badgeText,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
   final Color color;
-  final bool isReady;
   final VoidCallback onTap;
+  final String? badgeText;
 }

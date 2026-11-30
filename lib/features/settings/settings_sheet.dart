@@ -77,6 +77,18 @@ class SettingsSheet extends StatelessWidget {
                     value: settings.hideBalance,
                     onChanged: (_) => settings.toggleHideBalance(),
                   ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.inventory_2_outlined),
+                    title: const Text(
+                      'Modul Stok Otomatis',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text('Potong stok produk saat buat Nota'),
+                    value: settings.enableStockModule,
+                    onChanged: settings.setEnableStockModule,
+                  ),
                 ],
               ),
             ),

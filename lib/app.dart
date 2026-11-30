@@ -5,7 +5,11 @@ import 'core/theme/bon_colors.dart';
 import 'core/theme/bon_theme.dart';
 import 'data/database/app_database.dart';
 import 'data/repositories/business_repo.dart';
+import 'data/repositories/contact_repo.dart';
+import 'data/repositories/debt_repo.dart';
 import 'data/repositories/opname_repo.dart';
+import 'data/repositories/product_repo.dart';
+import 'data/repositories/receipt_repo.dart';
 import 'data/repositories/recurring_repo.dart';
 import 'data/repositories/transaction_repo.dart';
 import 'data/repositories/wallet_repo.dart';
@@ -13,6 +17,8 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/shell/main_shell_screen.dart';
 import 'providers/business_provider.dart';
 import 'providers/cashbook_provider.dart';
+import 'providers/debt_provider.dart';
+import 'providers/product_receipt_provider.dart';
 import 'providers/settings_license_provider.dart';
 import 'providers/undo_controller.dart';
 
@@ -30,10 +36,17 @@ class _BonAppState extends State<BonApp> {
   late final OpnameRepository _opnameRepo;
   late final RecurringRepository _recurringRepo;
   late final TransactionRepository _txRepo;
+  late final ContactRepository _contactRepo;
+  late final DebtRepository _debtRepo;
+  late final ProductRepository _productRepo;
+  late final ReceiptRepository _receiptRepo;
+
   late final UndoController _undoController;
   late final SettingsLicenseProvider _settingsProvider;
   late final BusinessProvider _businessProvider;
   late final CashbookProvider _cashbookProvider;
+  late final DebtProvider _debtProvider;
+  late final ProductReceiptProvider _productReceiptProvider;
 
   @override
   void initState() {
@@ -44,6 +57,11 @@ class _BonAppState extends State<BonApp> {
     _opnameRepo = OpnameRepository(_appDb);
     _recurringRepo = RecurringRepository(_appDb);
     _txRepo = TransactionRepository(_appDb);
+    _contactRepo = ContactRepository(_appDb);
+    _debtRepo = DebtRepository(_appDb);
+    _productRepo = ProductRepository(_appDb);
+    _receiptRepo = ReceiptRepository(_appDb);
+
     _undoController = UndoController();
     _settingsProvider = SettingsLicenseProvider(_businessRepo);
     _businessProvider = BusinessProvider(_businessRepo);
@@ -54,6 +72,17 @@ class _BonAppState extends State<BonApp> {
       recurringRepo: _recurringRepo,
       undoController: _undoController,
     );
+    _debtProvider = DebtProvider(
+      debtRepo: _debtRepo,
+      contactRepo: _contactRepo,
+      onCashbookChanged: _cashbookProvider.refreshAll,
+    );
+    _productReceiptProvider = ProductReceiptProvider(
+      productRepo: _productRepo,
+      receiptRepo: _receiptRepo,
+      onCashbookChanged: _cashbookProvider.refreshAll,
+      onDebtChanged: _debtProvider.refreshAll,
+    );
     _bootstrap();
   }
 
@@ -62,7 +91,11 @@ class _BonAppState extends State<BonApp> {
     await _businessProvider.init();
     final activeBiz = _businessProvider.activeBusiness;
     if (activeBiz != null) {
-      await _cashbookProvider.refreshAll(activeBiz.id);
+      await Future.wait<void>(<Future<void>>[
+        _cashbookProvider.refreshAll(activeBiz.id),
+        _debtProvider.refreshAll(activeBiz.id),
+        _productReceiptProvider.refreshAll(activeBiz.id),
+      ]);
     }
   }
 
@@ -72,6 +105,8 @@ class _BonAppState extends State<BonApp> {
     _settingsProvider.dispose();
     _businessProvider.dispose();
     _cashbookProvider.dispose();
+    _debtProvider.dispose();
+    _productReceiptProvider.dispose();
     super.dispose();
   }
 
@@ -87,6 +122,12 @@ class _BonAppState extends State<BonApp> {
         ),
         ChangeNotifierProvider<CashbookProvider>.value(
           value: _cashbookProvider,
+        ),
+        ChangeNotifierProvider<DebtProvider>.value(
+          value: _debtProvider,
+        ),
+        ChangeNotifierProvider<ProductReceiptProvider>.value(
+          value: _productReceiptProvider,
         ),
       ],
       child: Provider<UndoController>.value(

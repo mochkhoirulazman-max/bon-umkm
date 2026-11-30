@@ -9,7 +9,7 @@ class AppDatabase {
   factory AppDatabase.forTest(Database db) => AppDatabase._internal(db);
 
   static const String dbName = 'bon_umkm.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
 
   final Database? _overrideDb;
   Database? _db;
@@ -24,8 +24,28 @@ class AppDatabase {
       version: dbVersion,
       onConfigure: onConfigure,
       onCreate: onCreate,
+      onUpgrade: onUpgrade,
     );
     return _db!;
+  }
+
+  static Future<void> onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE receipts ADD COLUMN wallet_id TEXT');
+      await db.execute(
+        'ALTER TABLE receipts ADD COLUMN is_void INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE receipts ADD COLUMN stock_deducted INTEGER NOT NULL DEFAULT 1',
+      );
+      await db.execute(
+        "ALTER TABLE receipts ADD COLUMN footer_note TEXT NOT NULL DEFAULT ''",
+      );
+    }
   }
 
   static Future<void> onConfigure(Database db) async {
@@ -221,6 +241,7 @@ class AppDatabase {
         nomor_bon TEXT NOT NULL,
         business_id TEXT NOT NULL,
         contact_id TEXT,
+        wallet_id TEXT,
         subtotal INTEGER NOT NULL,
         diskon INTEGER NOT NULL DEFAULT 0,
         ongkir INTEGER NOT NULL DEFAULT 0,
@@ -229,6 +250,9 @@ class AppDatabase {
         dibayar INTEGER NOT NULL DEFAULT 0,
         status_bayar TEXT NOT NULL,
         catatan TEXT NOT NULL DEFAULT '',
+        footer_note TEXT NOT NULL DEFAULT '',
+        stock_deducted INTEGER NOT NULL DEFAULT 1,
+        is_void INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
         FOREIGN KEY (contact_id) REFERENCES contacts(id)

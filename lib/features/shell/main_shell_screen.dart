@@ -8,7 +8,7 @@ import '../../providers/business_provider.dart';
 import '../../providers/settings_license_provider.dart';
 import '../../providers/undo_controller.dart';
 import '../home/home_screen.dart';
-import '../kasbon/kasbon_placeholder_screen.dart';
+import '../kasbon/kasbon_screen.dart';
 import '../laporan/laporan_placeholder_screen.dart';
 import '../settings/settings_sheet.dart';
 import '../usaha/usaha_hub_screen.dart';
@@ -110,7 +110,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     },
                     children: const <Widget>[
                       HomeScreen(),
-                      KasbonPlaceholderScreen(),
+                      KasbonScreen(),
                       UsahaHubScreen(),
                       LaporanPlaceholderScreen(),
                     ],

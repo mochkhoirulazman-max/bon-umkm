@@ -8,6 +8,8 @@ import '../../core/widgets/bon_card.dart';
 import '../../data/models/business.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/cashbook_provider.dart';
+import '../../providers/debt_provider.dart';
+import '../../providers/product_receipt_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -45,12 +47,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       final bizProvider = context.read<BusinessProvider>();
       final cashProvider = context.read<CashbookProvider>();
+      final debtProvider = context.read<DebtProvider>();
+      final prodProvider = context.read<ProductReceiptProvider>();
       final biz = await bizProvider.completeOnboarding(
         nama: nama,
         jenisUsaha: _selectedType,
         saldoAwalTunai: saldoAwal,
       );
-      await cashProvider.refreshAll(biz.id);
+      await Future.wait<void>(<Future<void>>[
+        cashProvider.refreshAll(biz.id),
+        debtProvider.refreshAll(biz.id),
+        prodProvider.refreshAll(biz.id),
+      ]);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/bon_colors.dart';
 import '../../data/models/transaction.dart';
 import '../home/quick_entry_sheet.dart';
+import '../kasbon/debt_form_sheet.dart';
+import '../usaha/receipt/receipt_builder_screen.dart';
 import '../usaha/wallet_transfer_sheet.dart';
 
 class QuickActionSheet extends StatelessWidget {
@@ -49,6 +51,31 @@ class QuickActionSheet extends StatelessWidget {
         },
       ),
       _QuickActionItem(
+        label: 'Buat Nota / BON',
+        subtitle: 'Struk WA, PDF & stok',
+        icon: Icons.receipt_long_outlined,
+        color: BonColors.emeraldStart,
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ReceiptBuilderScreen(),
+            ),
+          );
+        },
+      ),
+      _QuickActionItem(
+        label: 'Catat Kasbon',
+        subtitle: 'Piutang & utang tempo',
+        icon: Icons.menu_book_outlined,
+        color: BonColors.receivable,
+        onTap: () {
+          Navigator.pop(context);
+          onNavigateTab(1);
+          DebtFormSheet.show(context);
+        },
+      ),
+      _QuickActionItem(
         label: 'Ambil Pribadi',
         subtitle: 'Prive (tak potong laba)',
         icon: Icons.person_outline_rounded,
@@ -66,26 +93,6 @@ class QuickActionSheet extends StatelessWidget {
         onTap: () {
           Navigator.pop(context);
           WalletTransferSheet.show(context);
-        },
-      ),
-      _QuickActionItem(
-        label: 'Buat Nota / BON',
-        subtitle: 'Fase 2 • Segera hadir',
-        icon: Icons.receipt_long_outlined,
-        color: BonColors.emeraldStart,
-        onTap: () {
-          Navigator.pop(context);
-          onNavigateTab(2);
-        },
-      ),
-      _QuickActionItem(
-        label: 'Catat Kasbon',
-        subtitle: 'Fase 2 • Segera hadir',
-        icon: Icons.menu_book_outlined,
-        color: BonColors.receivable,
-        onTap: () {
-          Navigator.pop(context);
-          onNavigateTab(1);
         },
       ),
     ];
