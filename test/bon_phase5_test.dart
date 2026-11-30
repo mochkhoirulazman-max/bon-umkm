@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:bon_umkm/core/utils/pro_gate_helper.dart';
 import 'package:bon_umkm/features/settings/legal_document_sheet.dart';

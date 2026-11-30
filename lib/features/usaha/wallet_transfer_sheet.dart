@@ -199,7 +199,7 @@ class _WalletTransferSheetState extends State<WalletTransferSheet> {
                     'Dipotong dari asal: ${CurrencyFormatter.formatRp(nominal + admin)} • '
                     'Masuk tujuan: ${CurrencyFormatter.formatRp(nominal)}',
                     style: BonTheme.moneyStyle(
-                      TextStyle(
+                      const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: BonColors.bankQris,

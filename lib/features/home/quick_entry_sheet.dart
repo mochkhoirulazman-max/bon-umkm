@@ -12,6 +12,7 @@ import '../../core/widgets/calculator_numpad.dart';
 import '../../data/models/transaction.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/cashbook_provider.dart';
+import '../../providers/settings_license_provider.dart';
 import 'widgets/quick_entry_extras.dart';
 import 'widgets/quick_entry_selectors.dart';
 

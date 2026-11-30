@@ -6,7 +6,6 @@ import 'core/constants/build_flags.dart';
 import 'core/theme/bon_colors.dart';
 import 'core/theme/bon_theme.dart';
 import 'data/database/app_database.dart';
-import 'data/models/app_settings_models.dart';
 import 'data/repositories/backup_repo.dart';
 import 'data/repositories/business_repo.dart';
 import 'data/repositories/contact_repo.dart';

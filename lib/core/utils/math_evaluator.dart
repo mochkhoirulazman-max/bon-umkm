@@ -66,8 +66,9 @@ class _Parser {
   bool get isAtEnd => _pos >= input.length;
 
   double? parseExpression() {
-    var left = parseTerm();
-    if (left == null || hasError) return null;
+    final first = parseTerm();
+    if (first == null || hasError) return null;
+    var acc = first;
 
     while (!isAtEnd) {
       final op = input[_pos];
@@ -75,14 +76,15 @@ class _Parser {
       _pos++;
       final right = parseTerm();
       if (right == null || hasError) return null;
-      left = op == '+' ? left + right : left - right;
+      acc = op == '+' ? acc + right : acc - right;
     }
-    return left;
+    return acc;
   }
 
   double? parseTerm() {
-    var left = parseFactor();
-    if (left == null || hasError) return null;
+    final first = parseFactor();
+    if (first == null || hasError) return null;
+    var acc = first;
 
     while (!isAtEnd) {
       final op = input[_pos];
@@ -95,12 +97,12 @@ class _Parser {
           hasError = true;
           return null;
         }
-        left = left / right;
+        acc = acc / right;
       } else {
-        left = left * right;
+        acc = acc * right;
       }
     }
-    return left;
+    return acc;
   }
 
   double? parseFactor() {

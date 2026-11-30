@@ -88,12 +88,16 @@ final CellStyle _grandTotalMoneyStyle = CellStyle(
 );
 
 CellStyle _softFillStyle(String hex, {bool isMoney = false}) {
-  return CellStyle(
-    backgroundColorHex: ExcelColor.fromHexString(hex),
-    horizontalAlign:
-        isMoney ? HorizontalAlign.Right : HorizontalAlign.Left,
-    numberFormat: isMoney ? NumFormat.standard_3 : NumFormat.defaultFormat,
-  );
+  return isMoney
+      ? CellStyle(
+          backgroundColorHex: ExcelColor.fromHexString(hex),
+          horizontalAlign: HorizontalAlign.Right,
+          numberFormat: NumFormat.standard_3,
+        )
+      : CellStyle(
+          backgroundColorHex: ExcelColor.fromHexString(hex),
+          horizontalAlign: HorizontalAlign.Left,
+        );
 }
 
 void _writeBanner(Sheet sheet, String title, String subtitle, int colCount) {

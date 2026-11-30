@@ -162,7 +162,7 @@ void main() {
       );
 
       // Flip 1 byte inside ciphertext portion of the envelope.
-      final headerLen = 'BONBAK1\n'.length;
+      const headerLen = 'BONBAK1\n'.length;
       final envMap = jsonDecode(utf8.decode(encrypted.sublist(headerLen)))
           as Map<String, dynamic>;
       final ctBytes = base64Decode(envMap['ct'] as String);

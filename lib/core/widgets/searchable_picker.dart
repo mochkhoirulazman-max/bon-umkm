@@ -24,7 +24,7 @@ class SearchablePicker<T> extends StatefulWidget {
   final String Function(T item) itemTitle;
   final String Function(T item) itemSubtitle;
   final String Function(T item) searchTextOf;
-  final Widget Function(T item)? itemTrailing;
+  final Widget? Function(T item)? itemTrailing;
   final String Function(T item)? filterTagOf;
   final List<String> filterTags;
   final String searchHint;
@@ -39,7 +39,7 @@ class SearchablePicker<T> extends StatefulWidget {
     required String Function(T item) itemTitle,
     required String Function(T item) itemSubtitle,
     required String Function(T item) searchTextOf,
-    Widget Function(T item)? itemTrailing,
+    Widget? Function(T item)? itemTrailing,
     String Function(T item)? filterTagOf,
     List<String> filterTags = const <String>[],
     String searchHint = 'Cari nama atau kata kunci...',

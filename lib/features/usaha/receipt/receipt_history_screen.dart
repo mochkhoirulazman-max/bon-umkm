@@ -59,9 +59,9 @@ class _ReceiptHistoryScreenState extends State<ReceiptHistoryScreen> {
               onChanged: (v) {
                 context.read<ProductReceiptProvider>().setReceiptSearch(v);
               },
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Cari nomor BON atau nama pelanggan...',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
                 isDense: true,
               ),
             ),
