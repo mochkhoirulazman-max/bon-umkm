@@ -4,9 +4,15 @@ import '../data/models/business.dart';
 import '../data/repositories/business_repo.dart';
 
 class BusinessProvider extends ChangeNotifier {
-  BusinessProvider(this._businessRepo);
+  BusinessProvider(
+    this._businessRepo, {
+    this.onBusinessSwitched,
+    this.activeOperatorGetter,
+  });
 
   final BusinessRepository _businessRepo;
+  Future<void> Function(Business business)? onBusinessSwitched;
+  String Function()? activeOperatorGetter;
 
   List<Business> _businesses = <Business>[];
   Business? _activeBusiness;
@@ -18,6 +24,8 @@ class BusinessProvider extends ChangeNotifier {
   List<CategoryModel> get categories => _categories;
   bool get isLoading => _isLoading;
   bool get needsOnboarding => !_isLoading && _businesses.isEmpty;
+
+  String get _operator => activeOperatorGetter?.call() ?? 'Pemilik';
 
   Future<void> init() async {
     _isLoading = true;
@@ -62,13 +70,47 @@ class BusinessProvider extends ChangeNotifier {
     return created;
   }
 
+  Future<Business> createBranchBusiness({
+    required String nama,
+    required BusinessType jenisUsaha,
+    int saldoAwalTunai = 0,
+    String alamat = '',
+    String noWa = '',
+  }) async {
+    final created = await completeOnboarding(
+      nama: nama,
+      jenisUsaha: jenisUsaha,
+      saldoAwalTunai: saldoAwalTunai,
+      alamat: alamat,
+      noWa: noWa,
+    );
+    await onBusinessSwitched?.call(created);
+    return created;
+  }
+
   Future<void> switchBusiness(String businessId) async {
     final found = _businesses.where((b) => b.id == businessId).toList();
     if (found.isEmpty) return;
-    _activeBusiness = found.first;
-    _categories = await _businessRepo.getCategories(found.first.id);
-    await _businessRepo.setSetting('active_business_id', found.first.id);
+    final target = found.first;
+    _activeBusiness = target;
+    _categories = await _businessRepo.getCategories(target.id);
+    await _businessRepo.setSetting('active_business_id', target.id);
     notifyListeners();
+    await onBusinessSwitched?.call(target);
+  }
+
+  Future<void> updateActiveBusinessProfile(Business updated) async {
+    await _businessRepo.updateBusinessProfile(
+      updated,
+      operatorNama: _operator,
+    );
+    _businesses = await _businessRepo.getActiveBusinesses();
+    _activeBusiness = _businesses.firstWhere(
+      (b) => b.id == updated.id,
+      orElse: () => updated,
+    );
+    notifyListeners();
+    await onBusinessSwitched?.call(_activeBusiness!);
   }
 
   Future<void> refreshCategories() async {

@@ -18,6 +18,8 @@ class CashbookProvider extends ChangeNotifier {
     required OpnameRepository opnameRepo,
     required RecurringRepository recurringRepo,
     required UndoController undoController,
+    this.activeOperatorGetter,
+    this.onReportChanged,
   }) : _txRepo = txRepo,
        _walletRepo = walletRepo,
        _opnameRepo = opnameRepo,
@@ -29,6 +31,10 @@ class CashbookProvider extends ChangeNotifier {
   final OpnameRepository _opnameRepo;
   final RecurringRepository _recurringRepo;
   final UndoController _undoController;
+  final String Function()? activeOperatorGetter;
+  final Future<void> Function(String businessId)? onReportChanged;
+
+  String get _operator => activeOperatorGetter?.call() ?? 'Pemilik';
 
   String? _activeBusinessId;
   List<WalletWithBalance> _wallets = <WalletWithBalance>[];
@@ -55,9 +61,7 @@ class CashbookProvider extends ChangeNotifier {
   List<RecurringRule> get dueRecurringRules {
     final today = DateHelper.toLocalDateKey(DateTime.now());
     return _recurringRules
-        .where(
-          (r) => r.isActive && r.tanggalBerikutnya.compareTo(today) <= 0,
-        )
+        .where((r) => r.isActive && r.tanggalBerikutnya.compareTo(today) <= 0)
         .toList();
   }
 
@@ -65,9 +69,7 @@ class CashbookProvider extends ChangeNotifier {
     _activeBusinessId = businessId;
     _isLoading = true;
     notifyListeners();
-
     await _reloadData(businessId);
-
     _isLoading = false;
     notifyListeners();
   }
@@ -103,9 +105,7 @@ class CashbookProvider extends ChangeNotifier {
     if (_periodFilter == filter) return;
     _periodFilter = filter;
     final bizId = _activeBusinessId;
-    if (bizId != null) {
-      await _reloadData(bizId);
-    }
+    if (bizId != null) await _reloadData(bizId);
     notifyListeners();
   }
 
@@ -163,10 +163,12 @@ class CashbookProvider extends ChangeNotifier {
       tanggalLokal: tanggalLokal,
       catatan: catatan,
       fotoNotaPath: fotoNotaPath,
+      operatorNama: _operator,
     );
 
     await _reloadData(businessId);
     notifyListeners();
+    await onReportChanged?.call(businessId);
 
     if (showUndoToast) {
       _undoController.show(
@@ -178,7 +180,6 @@ class CashbookProvider extends ChangeNotifier {
         },
       );
     }
-
     return tx;
   }
 
@@ -201,12 +202,13 @@ class CashbookProvider extends ChangeNotifier {
       newTanggalLokal: newTanggalLokal,
       newCatatan: newCatatan,
       newFotoNotaPath: newFotoNotaPath,
+      operatorNama: _operator,
     );
-
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reloadData(bizId);
       notifyListeners();
+      await onReportChanged?.call(bizId);
     }
   }
 
@@ -217,11 +219,13 @@ class CashbookProvider extends ChangeNotifier {
     final voided = await _txRepo.voidTransaction(
       transactionId,
       reason: reason,
+      operatorNama: _operator,
     );
     final bizId = _activeBusinessId;
     if (voided && bizId != null) {
       await _reloadData(bizId);
       notifyListeners();
+      await onReportChanged?.call(bizId);
     }
     return voided;
   }
@@ -237,9 +241,11 @@ class CashbookProvider extends ChangeNotifier {
       nama: nama,
       tipe: tipe,
       saldoAwal: saldoAwal,
+      operatorNama: _operator,
     );
     await _reloadData(businessId);
     notifyListeners();
+    await onReportChanged?.call(businessId);
     return wallet;
   }
 
@@ -262,11 +268,13 @@ class CashbookProvider extends ChangeNotifier {
     await _walletRepo.archiveWallet(
       walletId: walletId,
       forceZeroAdjust: forceZeroAdjust,
+      operatorNama: _operator,
     );
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reloadData(bizId);
       notifyListeners();
+      await onReportChanged?.call(bizId);
     }
   }
 
@@ -287,9 +295,11 @@ class CashbookProvider extends ChangeNotifier {
       biayaAdmin: biayaAdmin,
       tanggalLokal: tanggalLokal,
       catatan: catatan,
+      operatorNama: _operator,
     );
     await _reloadData(businessId);
     notifyListeners();
+    await onReportChanged?.call(businessId);
 
     _undoController.show(
       transactionId: txId,
@@ -315,9 +325,11 @@ class CashbookProvider extends ChangeNotifier {
       counts: counts,
       createAdjustment: createAdjustment,
       catatan: catatan,
+      operatorNama: _operator,
     );
     await _reloadData(businessId);
     notifyListeners();
+    await onReportChanged?.call(businessId);
     return opname;
   }
 
@@ -352,11 +364,15 @@ class CashbookProvider extends ChangeNotifier {
   }
 
   Future<void> executeRecurringRule(String ruleId) async {
-    final tx = await _recurringRepo.executeRecurringRule(ruleId);
+    final tx = await _recurringRepo.executeRecurringRule(
+      ruleId,
+      operatorNama: _operator,
+    );
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reloadData(bizId);
       notifyListeners();
+      await onReportChanged?.call(bizId);
     }
     _undoController.show(
       transactionId: tx.id,

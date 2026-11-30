@@ -5,6 +5,8 @@ import '../../core/theme/bon_colors.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../providers/product_receipt_provider.dart';
 import '../home/recurring_rules_screen.dart';
+import 'business/multi_business_sheet.dart';
+import 'business/operator_profile_sheet.dart';
 import 'cash_opname_screen.dart';
 import 'product/hpp_calculator_screen.dart';
 import 'product/product_catalog_screen.dart';
@@ -120,6 +122,20 @@ class _UsahaHubScreenState extends State<UsahaHubScreen>
             builder: (_) => const RecurringRulesScreen(),
           ),
         ),
+      ),
+      _BentoTile(
+        title: 'Kelola Multi-Usaha',
+        subtitle: 'Cabang & ringkasan total',
+        icon: Icons.store_mall_directory_rounded,
+        color: BonColors.emeraldStart,
+        onTap: () => MultiBusinessSheet.show(context),
+      ),
+      _BentoTile(
+        title: 'Profil Operator',
+        subtitle: 'Ganti kasir / petugas aktif',
+        icon: Icons.badge_outlined,
+        color: BonColors.bankQris,
+        onTap: () => OperatorProfileSheet.show(context),
       ),
     ];
 

@@ -11,6 +11,7 @@ class ProductReceiptProvider extends ChangeNotifier {
     required ReceiptRepository receiptRepo,
     this.onCashbookChanged,
     this.onDebtChanged,
+    this.activeOperatorGetter,
   }) : _productRepo = productRepo,
        _receiptRepo = receiptRepo;
 
@@ -18,6 +19,9 @@ class ProductReceiptProvider extends ChangeNotifier {
   final ReceiptRepository _receiptRepo;
   final Future<void> Function(String businessId)? onCashbookChanged;
   final Future<void> Function(String businessId)? onDebtChanged;
+  final String Function()? activeOperatorGetter;
+
+  String get _operator => activeOperatorGetter?.call() ?? 'Pemilik';
 
   String? _activeBusinessId;
   List<Product> _products = <Product>[];
@@ -173,6 +177,7 @@ class ProductReceiptProvider extends ChangeNotifier {
       walletId: walletId,
       tanggalLokal: tanggalLokal,
       catatan: catatan,
+      operatorNama: _operator,
     );
     await _reload(businessId);
     notifyListeners();
@@ -192,6 +197,7 @@ class ProductReceiptProvider extends ChangeNotifier {
       productId: productId,
       newStock: newStock,
       reason: reason,
+      operatorNama: _operator,
     );
     await _reload(businessId);
     notifyListeners();
@@ -228,6 +234,7 @@ class ProductReceiptProvider extends ChangeNotifier {
       catatan: catatan,
       footerNote: footerNote,
       deductStock: deductStock,
+      operatorNama: _operator,
     );
     await _reload(businessId);
     notifyListeners();
@@ -239,7 +246,11 @@ class ProductReceiptProvider extends ChangeNotifier {
   }
 
   Future<bool> voidReceipt(String receiptId, {String reason = ''}) async {
-    final ok = await _receiptRepo.voidReceipt(receiptId, reason: reason);
+    final ok = await _receiptRepo.voidReceipt(
+      receiptId,
+      reason: reason,
+      operatorNama: _operator,
+    );
     final bizId = _activeBusinessId;
     if (ok && bizId != null) {
       await _reload(bizId);

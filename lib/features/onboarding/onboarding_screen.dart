@@ -10,6 +10,7 @@ import '../../providers/business_provider.dart';
 import '../../providers/cashbook_provider.dart';
 import '../../providers/debt_provider.dart';
 import '../../providers/product_receipt_provider.dart';
+import '../../providers/report_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -49,6 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final cashProvider = context.read<CashbookProvider>();
       final debtProvider = context.read<DebtProvider>();
       final prodProvider = context.read<ProductReceiptProvider>();
+      final reportProvider = context.read<ReportProvider>();
       final biz = await bizProvider.completeOnboarding(
         nama: nama,
         jenisUsaha: _selectedType,
@@ -58,6 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         cashProvider.refreshAll(biz.id),
         debtProvider.refreshAll(biz.id),
         prodProvider.refreshAll(biz.id),
+        reportProvider.refreshAll(biz),
       ]);
     } catch (e) {
       if (!mounted) return;

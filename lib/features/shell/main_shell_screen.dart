@@ -9,8 +9,9 @@ import '../../providers/settings_license_provider.dart';
 import '../../providers/undo_controller.dart';
 import '../home/home_screen.dart';
 import '../kasbon/kasbon_screen.dart';
-import '../laporan/laporan_placeholder_screen.dart';
+import '../laporan/laporan_screen.dart';
 import '../settings/settings_sheet.dart';
+import '../usaha/business/multi_business_sheet.dart';
 import '../usaha/usaha_hub_screen.dart';
 import 'quick_action_sheet.dart';
 
@@ -86,6 +87,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final isPro = context.select<SettingsLicenseProvider, bool>(
       (p) => p.isPro,
     );
+    final activeOperator = context.select<SettingsLicenseProvider, String>(
+      (p) => p.activeOperator,
+    );
     final undoController = context.read<UndoController>();
 
     return Scaffold(
@@ -99,6 +103,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   context,
                   bizName: bizName,
                   bizSubtitle: bizSubtitle,
+                  activeOperator: activeOperator,
                   hideBalance: hideBalance,
                   isPro: isPro,
                 ),
@@ -112,7 +117,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       HomeScreen(),
                       KasbonScreen(),
                       UsahaHubScreen(),
-                      LaporanPlaceholderScreen(),
+                      LaporanScreen(),
                     ],
                   ),
                 ),
@@ -150,6 +155,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     BuildContext context, {
     required String bizName,
     required String bizSubtitle,
+    required String activeOperator,
     required bool hideBalance,
     required bool isPro,
   }) {
@@ -158,41 +164,59 @@ class _MainShellScreenState extends State<MainShellScreen> {
       padding: const EdgeInsets.fromLTRB(16, 10, 12, 6),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              gradient: BonColors.primaryGradient,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.receipt_long_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  bizName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+            child: InkWell(
+              onTap: () => MultiBusinessSheet.show(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: BonColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.receipt_long_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
-                ),
-                if (bizSubtitle.isNotEmpty)
-                  Text(
-                    bizSubtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: textSecondary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                bizName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                          ],
+                        ),
+                        if (bizSubtitle.isNotEmpty)
+                          Text(
+                            '$bizSubtitle • $activeOperator',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: textSecondary),
+                          ),
+                      ],
+                    ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
           IconButton(

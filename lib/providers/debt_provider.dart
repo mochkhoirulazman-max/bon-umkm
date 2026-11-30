@@ -13,12 +13,16 @@ class DebtProvider extends ChangeNotifier {
     required DebtRepository debtRepo,
     required ContactRepository contactRepo,
     this.onCashbookChanged,
+    this.activeOperatorGetter,
   }) : _debtRepo = debtRepo,
        _contactRepo = contactRepo;
 
   final DebtRepository _debtRepo;
   final ContactRepository _contactRepo;
   final Future<void> Function(String businessId)? onCashbookChanged;
+  final String Function()? activeOperatorGetter;
+
+  String get _operator => activeOperatorGetter?.call() ?? 'Pemilik';
 
   String? _activeBusinessId;
   DebtSummary _summary = const DebtSummary();
@@ -122,7 +126,7 @@ class DebtProvider extends ChangeNotifier {
   }
 
   Future<void> archiveContact(String contactId) async {
-    await _contactRepo.archiveContact(contactId);
+    await _contactRepo.archiveContact(contactId, operatorNama: _operator);
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reload(bizId);
@@ -131,7 +135,7 @@ class DebtProvider extends ChangeNotifier {
   }
 
   Future<void> forceDeleteContact(String contactId) async {
-    await _contactRepo.forceDeleteContact(contactId);
+    await _contactRepo.forceDeleteContact(contactId, operatorNama: _operator);
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reload(bizId);
@@ -156,6 +160,7 @@ class DebtProvider extends ChangeNotifier {
       tanggalMulai: tanggalMulai,
       tanggalJatuhTempo: tanggalJatuhTempo,
       catatan: catatan,
+      operatorNama: _operator,
     );
     await _reload(businessId);
     notifyListeners();
@@ -175,6 +180,7 @@ class DebtProvider extends ChangeNotifier {
       nominal: nominal,
       tanggalLokal: tanggalLokal,
       catatan: catatan,
+      operatorNama: _operator,
     );
     final bizId = _activeBusinessId;
     if (bizId != null) {
@@ -185,7 +191,7 @@ class DebtProvider extends ChangeNotifier {
   }
 
   Future<void> voidDebtPayment(String paymentId) async {
-    await _debtRepo.voidDebtPayment(paymentId);
+    await _debtRepo.voidDebtPayment(paymentId, operatorNama: _operator);
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reload(bizId);
@@ -195,7 +201,7 @@ class DebtProvider extends ChangeNotifier {
   }
 
   Future<void> voidDebt(String debtId) async {
-    await _debtRepo.voidDebt(debtId);
+    await _debtRepo.voidDebt(debtId, operatorNama: _operator);
     final bizId = _activeBusinessId;
     if (bizId != null) {
       await _reload(bizId);

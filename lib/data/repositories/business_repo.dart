@@ -95,6 +95,35 @@ class BusinessRepository {
     return rows.map(Business.fromMap).toList();
   }
 
+  Future<void> updateBusinessProfile(
+    Business business, {
+    String operatorNama = 'Pemilik',
+  }) async {
+    if (business.nama.trim().isEmpty) {
+      throw ArgumentError('Nama usaha tidak boleh kosong.');
+    }
+    final db = await _appDb.database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'businesses',
+        business.toMap(),
+        where: 'id = ?',
+        whereArgs: <Object>[business.id],
+      );
+      await _auditRepo.appendLog(
+        txn,
+        businessId: business.id,
+        action: 'UPDATE_BUSINESS',
+        payload: <String, dynamic>{
+          'nama': business.nama,
+          'target_omzet_bulanan': business.targetOmzetBulanan,
+          'tarif_pajak_persen': business.tarifPajakPersen,
+        },
+        operatorNama: operatorNama,
+      );
+    });
+  }
+
   Future<List<CategoryModel>> getCategories(
     String businessId, {
     String? tipe,

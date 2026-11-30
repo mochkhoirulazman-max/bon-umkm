@@ -93,6 +93,30 @@ class Business {
       'created_at': createdAt,
     };
   }
+
+  Business copyWith({
+    String? nama,
+    BusinessType? jenisUsaha,
+    String? alamat,
+    String? noWa,
+    String? logoPath,
+    int? targetOmzetBulanan,
+    double? tarifPajakPersen,
+    bool? isActive,
+  }) {
+    return Business(
+      id: id,
+      nama: nama ?? this.nama,
+      jenisUsaha: jenisUsaha ?? this.jenisUsaha,
+      alamat: alamat ?? this.alamat,
+      noWa: noWa ?? this.noWa,
+      logoPath: logoPath ?? this.logoPath,
+      targetOmzetBulanan: targetOmzetBulanan ?? this.targetOmzetBulanan,
+      tarifPajakPersen: tarifPajakPersen ?? this.tarifPajakPersen,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt,
+    );
+  }
 }
 
 class CategoryModel {

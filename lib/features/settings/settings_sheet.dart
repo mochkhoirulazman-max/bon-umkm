@@ -6,6 +6,8 @@ import '../../core/theme/bon_colors.dart';
 import '../../core/widgets/bon_card.dart';
 import '../../providers/settings_license_provider.dart';
 import '../home/recurring_rules_screen.dart';
+import '../usaha/business/multi_business_sheet.dart';
+import '../usaha/business/operator_profile_sheet.dart';
 import '../usaha/wallet_management_screen.dart';
 
 class SettingsSheet extends StatelessWidget {
@@ -136,6 +138,40 @@ class SettingsSheet extends StatelessWidget {
                           builder: (_) => const RecurringRulesScreen(),
                         ),
                       );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.store_mall_directory_outlined,
+                      color: BonColors.emeraldStart,
+                    ),
+                    title: const Text(
+                      'Kelola Multi-Usaha & Cabang',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.pop(context);
+                      MultiBusinessSheet.show(context);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.badge_outlined,
+                      color: BonColors.payable,
+                    ),
+                    title: Text(
+                      'Operator Aktif (${settings.activeOperator})',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.pop(context);
+                      OperatorProfileSheet.show(context);
                     },
                   ),
                 ],
