@@ -1,0 +1,18 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    use_build_context_synchronously: error
+    unused_import: error
+    unused_field: error
+    unused_local_variable: error
+
+linter:
+  rules:
+    use_build_context_synchronously: true
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    prefer_final_locals: true
+    avoid_print: true
+    cancel_subscriptions: true
+    close_sinks: true
