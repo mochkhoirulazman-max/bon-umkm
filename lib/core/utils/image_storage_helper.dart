@@ -11,8 +11,20 @@ class ImageStorageHelper {
 
   /// Copies a picked receipt image into permanent app documents directory.
   static Future<String> saveReceiptPhoto(String sourcePath) async {
+    return _copyToFolder(sourcePath, 'receipt_photos');
+  }
+
+  /// Copies a picked wallpaper image into permanent app documents directory.
+  static Future<String> saveWallpaperPhoto(String sourcePath) async {
+    return _copyToFolder(sourcePath, 'wallpapers');
+  }
+
+  static Future<String> _copyToFolder(
+    String sourcePath,
+    String folderName,
+  ) async {
     final docsDir = await getApplicationDocumentsDirectory();
-    final folder = Directory(p.join(docsDir.path, 'receipt_photos'));
+    final folder = Directory(p.join(docsDir.path, folderName));
     if (!await folder.exists()) {
       await folder.create(recursive: true);
     }

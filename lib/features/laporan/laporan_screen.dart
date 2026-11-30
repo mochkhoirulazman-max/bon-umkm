@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
+import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/business.dart';
 import '../../data/models/report_models.dart';
 import '../../providers/business_provider.dart';
@@ -16,7 +17,14 @@ import 'widgets/report_insights_card.dart';
 import 'widgets/tax_kur_tab.dart';
 
 class LaporanScreen extends StatefulWidget {
-  const LaporanScreen({super.key});
+  const LaporanScreen({
+    super.key,
+    this.isActiveTab = false,
+    this.tourTrigger,
+  });
+
+  final bool isActiveTab;
+  final ValueNotifier<int>? tourTrigger;
 
   @override
   State<LaporanScreen> createState() => _LaporanScreenState();
@@ -24,18 +32,90 @@ class LaporanScreen extends StatefulWidget {
 
 class _LaporanScreenState extends State<LaporanScreen>
     with AutomaticKeepAliveClientMixin {
-  static const List<String> _subTabs = <String>[
+  static const String _tourKey = 'laporan';
+  static const List<String> _baseSubTabs = <String>[
     'Ringkasan',
     'Laba Rugi',
     'Arus Kas',
     'Neraca',
-    'Pajak & KUR',
   ];
 
+  final GlobalKey _exportRowKey = GlobalKey();
+  final GlobalKey _periodKey = GlobalKey();
+  final GlobalKey _subTabsKey = GlobalKey();
   int _subTabIndex = 0;
+  bool _autoTourScheduled = false;
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tourTrigger?.addListener(_showTour);
+    _scheduleAutoTourIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant LaporanScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tourTrigger != widget.tourTrigger) {
+      oldWidget.tourTrigger?.removeListener(_showTour);
+      widget.tourTrigger?.addListener(_showTour);
+    }
+    if (!oldWidget.isActiveTab && widget.isActiveTab) {
+      _scheduleAutoTourIfNeeded();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.tourTrigger?.removeListener(_showTour);
+    super.dispose();
+  }
+
+  void _scheduleAutoTourIfNeeded() {
+    if (!widget.isActiveTab || _autoTourScheduled) return;
+    _autoTourScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (!mounted || !widget.isActiveTab) return;
+      final settings = context.read<SettingsLicenseProvider>();
+      if (!settings.hasSeenTour(_tourKey)) {
+        _showTour();
+      } else {
+        _autoTourScheduled = false;
+      }
+    });
+  }
+
+  void _showTour() {
+    final settings = context.read<SettingsLicenseProvider>();
+    SpotlightGuide.show(
+      context,
+      steps: <SpotlightStep>[
+        SpotlightStep(
+          targetKey: _periodKey,
+          title: 'Pilih Rentang Waktu Fleksibel',
+          description:
+              'Tampilkan laporan Harian, Mingguan, Bulanan, Tahunan, Sepanjang Waktu, atau Rentang Kustom.',
+        ),
+        SpotlightStep(
+          targetKey: _exportRowKey,
+          title: 'Ekspor PDF Resmi & Excel (.xlsx)',
+          description:
+              'Unduh laporan keuangan siap cetak atau spreadsheet Excel multi-sheet untuk pembukuan rapi.',
+        ),
+        SpotlightStep(
+          targetKey: _subTabsKey,
+          title: 'Laba Rugi, Neraca & Pajak KUR',
+          description:
+              'Beralih antar laporan akuntansi atau pantau bebas pajak UMKM Rp 500 jt dan cetak paket pengajuan KUR.',
+        ),
+      ],
+      onCompleted: () => settings.markTourSeen(_tourKey),
+      onSkipAll: () => settings.markAllToursSeen(),
+    );
+  }
 
   Future<void> _pickDateOrRange(Business? biz, ReportPeriodMode mode) async {
     if (biz == null) return;
@@ -109,6 +189,14 @@ class _LaporanScreenState extends State<LaporanScreen>
     final hideBalance = context.select<SettingsLicenseProvider, bool>(
       (p) => p.hideBalance,
     );
+    final enableTaxKur = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.enableTaxKurModule,
+    );
+    final subTabs = <String>[
+      ..._baseSubTabs,
+      if (enableTaxKur) 'Pajak & KUR',
+    ];
+    final safeTabIndex = _subTabIndex.clamp(0, subTabs.length - 1);
     final mode = context.select<ReportProvider, ReportPeriodMode>((p) => p.mode);
     final periodLabel = context.select<ReportProvider, String>(
       (p) => p.activePeriodLabel,
@@ -125,6 +213,7 @@ class _LaporanScreenState extends State<LaporanScreen>
     return Column(
       children: <Widget>[
         Padding(
+          key: _exportRowKey,
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: Row(
             children: <Widget>[
@@ -157,6 +246,7 @@ class _LaporanScreenState extends State<LaporanScreen>
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 115),
               children: <Widget>[
                 PeriodSelectorBar(
+                  key: _periodKey,
                   mode: mode,
                   periodLabel: periodLabel,
                   onSelectMode: (m) {
@@ -173,15 +263,16 @@ class _LaporanScreenState extends State<LaporanScreen>
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
+                  key: _subTabsKey,
                   height: 36,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: _subTabs.length,
+                    itemCount: subTabs.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 6),
                     itemBuilder: (context, index) {
-                      final selected = _subTabIndex == index;
+                      final selected = safeTabIndex == index;
                       return ChoiceChip(
-                        label: Text(_subTabs[index]),
+                        label: Text(subTabs[index]),
                         selected: selected,
                         visualDensity: VisualDensity.compact,
                         selectedColor:
@@ -209,7 +300,13 @@ class _LaporanScreenState extends State<LaporanScreen>
                     ),
                   )
                 else
-                  _buildTabBody(biz, snapshot, hideBalance, isExporting),
+                  _buildTabBody(
+                    biz,
+                    snapshot,
+                    hideBalance,
+                    isExporting,
+                    safeTabIndex,
+                  ),
               ],
             ),
           ),
@@ -223,8 +320,9 @@ class _LaporanScreenState extends State<LaporanScreen>
     FullReportSnapshot snapshot,
     bool hideBalance,
     bool isExporting,
+    int tabIndex,
   ) {
-    switch (_subTabIndex) {
+    switch (tabIndex) {
       case 0:
         return Column(
           children: <Widget>[

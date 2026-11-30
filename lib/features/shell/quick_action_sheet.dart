@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/bon_colors.dart';
 import '../../data/models/transaction.dart';
+import '../../providers/settings_license_provider.dart';
 import '../home/quick_entry_sheet.dart';
 import '../kasbon/debt_form_sheet.dart';
 import '../usaha/receipt/receipt_builder_screen.dart';
@@ -28,6 +30,9 @@ class QuickActionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textSecondary = BonColors.textSecondaryOf(context);
+    final enableReceipt = context.select<SettingsLicenseProvider, bool>(
+      (p) => p.enableReceiptModule,
+    );
 
     final items = <_QuickActionItem>[
       _QuickActionItem(
@@ -50,20 +55,21 @@ class QuickActionSheet extends StatelessWidget {
           QuickEntrySheet.show(context, initialType: TransactionType.keluar);
         },
       ),
-      _QuickActionItem(
-        label: 'Buat Nota / BON',
-        subtitle: 'Struk WA, PDF & stok',
-        icon: Icons.receipt_long_outlined,
-        color: BonColors.emeraldStart,
-        onTap: () {
-          Navigator.pop(context);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const ReceiptBuilderScreen(),
-            ),
-          );
-        },
-      ),
+      if (enableReceipt)
+        _QuickActionItem(
+          label: 'Buat Nota / BON',
+          subtitle: 'Struk WA, PDF & stok',
+          icon: Icons.receipt_long_outlined,
+          color: BonColors.emeraldStart,
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ReceiptBuilderScreen(),
+              ),
+            );
+          },
+        ),
       _QuickActionItem(
         label: 'Catat Kasbon',
         subtitle: 'Piutang & utang tempo',

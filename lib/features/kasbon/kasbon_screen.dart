@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/date_helper.dart';
 import '../../core/widgets/bon_card.dart';
+import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/debt.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/cashbook_provider.dart';
@@ -18,7 +19,14 @@ import 'widgets/debt_card_tile.dart';
 import 'widgets/debt_summary_header.dart';
 
 class KasbonScreen extends StatefulWidget {
-  const KasbonScreen({super.key});
+  const KasbonScreen({
+    super.key,
+    this.isActiveTab = false,
+    this.tourTrigger,
+  });
+
+  final bool isActiveTab;
+  final ValueNotifier<int>? tourTrigger;
 
   @override
   State<KasbonScreen> createState() => _KasbonScreenState();
@@ -26,15 +34,83 @@ class KasbonScreen extends StatefulWidget {
 
 class _KasbonScreenState extends State<KasbonScreen>
     with AutomaticKeepAliveClientMixin {
+  static const String _tourKey = 'kasbon';
   final TextEditingController _searchCtrl = TextEditingController();
+  final GlobalKey _summaryKey = GlobalKey();
+  final GlobalKey _addKasbonKey = GlobalKey();
+  final GlobalKey _priorityKey = GlobalKey();
+  bool _autoTourScheduled = false;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    widget.tourTrigger?.addListener(_showTour);
+    _scheduleAutoTourIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant KasbonScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tourTrigger != widget.tourTrigger) {
+      oldWidget.tourTrigger?.removeListener(_showTour);
+      widget.tourTrigger?.addListener(_showTour);
+    }
+    if (!oldWidget.isActiveTab && widget.isActiveTab) {
+      _scheduleAutoTourIfNeeded();
+    }
+  }
+
+  @override
   void dispose() {
+    widget.tourTrigger?.removeListener(_showTour);
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _scheduleAutoTourIfNeeded() {
+    if (!widget.isActiveTab || _autoTourScheduled) return;
+    _autoTourScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (!mounted || !widget.isActiveTab) return;
+      final settings = context.read<SettingsLicenseProvider>();
+      if (!settings.hasSeenTour(_tourKey)) {
+        _showTour();
+      } else {
+        _autoTourScheduled = false;
+      }
+    });
+  }
+
+  void _showTour() {
+    final settings = context.read<SettingsLicenseProvider>();
+    SpotlightGuide.show(
+      context,
+      steps: <SpotlightStep>[
+        SpotlightStep(
+          targetKey: _summaryKey,
+          title: 'Pantau Piutang & Utang',
+          description:
+              'Lihat total tagihan pelanggan yang belum dibayar dan utang ke supplier dalam satu layar.',
+        ),
+        SpotlightStep(
+          targetKey: _addKasbonKey,
+          title: 'Catat Kasbon & Cicilan',
+          description:
+              'Tambahkan kasbon baru atau terima cicilan yang otomatis masuk ke saldo dompet Anda.',
+        ),
+        SpotlightStep(
+          targetKey: _priorityKey,
+          title: 'Radar Jatuh Tempo & WA 1-Klik',
+          description:
+              'Saring kasbon yang mendekati atau lewat jatuh tempo lalu kirim pengingat sopan ke WhatsApp.',
+        ),
+      ],
+      onCompleted: () => settings.markTourSeen(_tourKey),
+      onSkipAll: () => settings.markAllToursSeen(),
+    );
   }
 
   Future<void> _sendQuickWa(DebtWithContact item) async {
@@ -99,6 +175,7 @@ class _KasbonScreenState extends State<KasbonScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   DebtSummaryHeader(
+                    key: _summaryKey,
                     summary: summary,
                     periodOmzetBersih: omzetBersih,
                     hideBalance: hideBalance,
@@ -108,6 +185,7 @@ class _KasbonScreenState extends State<KasbonScreen>
                     children: <Widget>[
                       Expanded(
                         child: ElevatedButton.icon(
+                          key: _addKasbonKey,
                           onPressed: () => DebtFormSheet.show(
                             context,
                             initialType: activeTab == KasbonTab.utang
@@ -188,6 +266,7 @@ class _KasbonScreenState extends State<KasbonScreen>
                       if (activeTab != KasbonTab.lunas) ...<Widget>[
                         const SizedBox(width: 8),
                         FilterChip(
+                          key: _priorityKey,
                           label: Text(
                             'Prioritas (${summary.countJatuhTempo})',
                           ),

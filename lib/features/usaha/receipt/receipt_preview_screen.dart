@@ -6,8 +6,11 @@ import '../../../data/models/receipt.dart';
 import '../../../providers/business_provider.dart';
 import '../../../providers/product_receipt_provider.dart';
 import '../../../providers/settings_license_provider.dart';
+import '../../../services/esc_pos_encoder.dart';
 import '../../../services/receipt_pdf_service.dart';
+import '../../../services/thermal_printer_service.dart';
 import '../../../services/whatsapp_service.dart';
+import '../printer/thermal_printer_screen.dart';
 import 'widgets/receipt_printable_card.dart';
 
 class ReceiptPreviewScreen extends StatefulWidget {
@@ -21,6 +24,7 @@ class ReceiptPreviewScreen extends StatefulWidget {
 
 class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
   final GlobalKey _receiptKey = GlobalKey();
+  final ThermalPrinterService _printerService = ThermalPrinterService();
   bool _busy = false;
 
   Future<void> _sharePng() async {
@@ -73,23 +77,59 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
     }
   }
 
-  void _showThermalInfo() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cetak Printer Thermal Bluetooth'),
-        content: const Text(
-          'Driver cetak ESC/POS untuk printer thermal Bluetooth 58mm / 80mm '
-          'sedang disiapkan dan akan diaktifkan penuh pada Fase 4.',
+  Future<void> _printThermal() async {
+    final settings = context.read<SettingsLicenseProvider>();
+    var mac = settings.printerAddress;
+    if (mac == null || mac.isEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ThermalPrinterScreen(),
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
+      );
+      if (!mounted) return;
+      mac = context.read<SettingsLicenseProvider>().printerAddress;
+      if (mac == null || mac.isEmpty) return;
+    }
+
+    final biz = context.read<BusinessProvider>().activeBusiness;
+    final bytes = EscPosEncoder.encodeReceipt(
+      data: widget.data,
+      businessName: biz?.nama ?? 'Usaha Saya',
+      businessAddress: biz?.alamat ?? '',
+      businessWa: biz?.noWa ?? '',
+      paperWidthMm: settings.printerPaperWidthMm,
+      isPro: settings.isPro,
     );
+
+    setState(() => _busy = true);
+    try {
+      await _printerService.printRawBytes(macAddress: mac, bytes: bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Nota ${widget.data.receipt.nomorBon} berhasil dicetak.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Bad state: ', '')),
+          action: SnackBarAction(
+            label: 'Atur Printer',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ThermalPrinterScreen(),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _confirmVoid() async {
@@ -177,7 +217,7 @@ class _ReceiptPreviewScreenState extends State<ReceiptPreviewScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _showThermalInfo,
+                  onPressed: _busy ? null : _printThermal,
                   icon: const Icon(Icons.print_outlined, size: 18),
                   label: const Text('Thermal BT'),
                 ),

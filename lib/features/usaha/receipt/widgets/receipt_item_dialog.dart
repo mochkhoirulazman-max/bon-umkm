@@ -1,7 +1,71 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import '../../../../data/models/contact.dart';
 import '../../../../data/models/receipt.dart';
+import '../../../../providers/business_provider.dart';
+import '../../../../providers/debt_provider.dart';
+
+class QuickCreateCustomerDialog {
+  QuickCreateCustomerDialog._();
+
+  static Future<ContactWithBalance?> show(BuildContext context) async {
+    final nameCtrl = TextEditingController();
+    final waCtrl = TextEditingController();
+    final created = await showDialog<ContactWithBalance>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pelanggan Baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nama Pelanggan'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: waCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'No. WhatsApp (Opsional)',
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final nama = nameCtrl.text.trim();
+              if (nama.isEmpty) return;
+              final bizId =
+                  context.read<BusinessProvider>().activeBusiness?.id;
+              if (bizId == null) return;
+              final c = await context.read<DebtProvider>().createContact(
+                businessId: bizId,
+                nama: nama,
+                noWa: waCtrl.text.trim(),
+                tipe: ContactType.pelanggan,
+              );
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx, ContactWithBalance(contact: c));
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    waCtrl.dispose();
+    return created;
+  }
+}
 
 class ReceiptItemDialog extends StatefulWidget {
   const ReceiptItemDialog({super.key, this.initial});

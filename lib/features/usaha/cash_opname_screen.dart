@@ -8,10 +8,13 @@ import '../../core/theme/bon_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_helper.dart';
 import '../../core/widgets/bon_card.dart';
+import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/opname.dart';
 import '../../data/models/wallet.dart';
 import '../../providers/business_provider.dart';
 import '../../providers/cashbook_provider.dart';
+import '../../providers/settings_license_provider.dart';
+import 'widgets/cash_opname_widgets.dart';
 
 class CashOpnameScreen extends StatefulWidget {
   const CashOpnameScreen({super.key});
@@ -21,12 +24,18 @@ class CashOpnameScreen extends StatefulWidget {
 }
 
 class _CashOpnameScreenState extends State<CashOpnameScreen> {
+  static const String _tourKey = 'cash_opname';
+
   final Map<int, int> _counts = <int, int>{
     for (final d in AppConstants.opnameDenominations) d: 0,
   };
   final Map<int, TextEditingController> _controllers =
       <int, TextEditingController>{};
   final TextEditingController _noteCtrl = TextEditingController();
+
+  final GlobalKey _summaryCardKey = GlobalKey();
+  final GlobalKey _denomsKey = GlobalKey();
+  final GlobalKey _saveBtnKey = GlobalKey();
 
   String? _selectedWalletId;
   bool _createAdjustment = true;
@@ -48,6 +57,13 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
       _selectedWalletId = wallets.first.id;
     }
     _loadHistory();
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (!mounted) return;
+      final settings = context.read<SettingsLicenseProvider>();
+      if (!settings.hasSeenTour(_tourKey)) {
+        _showTour();
+      }
+    });
   }
 
   @override
@@ -57,6 +73,35 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
     }
     _noteCtrl.dispose();
     super.dispose();
+  }
+
+  void _showTour() {
+    final settings = context.read<SettingsLicenseProvider>();
+    SpotlightGuide.show(
+      context,
+      steps: <SpotlightStep>[
+        SpotlightStep(
+          targetKey: _summaryCardKey,
+          title: 'Bandingkan Saldo Sistem vs Fisik',
+          description:
+              'Pastikan uang tunai di laci cocok dengan catatan aplikasi saat tutup toko setiap hari.',
+        ),
+        SpotlightStep(
+          targetKey: _denomsKey,
+          title: 'Hitung per Lembaran & Koin',
+          description:
+              'Cukup isi jumlah lembar pecahan Rp 100.000 s/d Rp 500, total fisik terhitung otomatis.',
+        ),
+        SpotlightStep(
+          targetKey: _saveBtnKey,
+          title: 'Simpan & Sesuaikan Kas',
+          description:
+              'Jika ada selisih, BON dapat membuat jurnal penyesuaian resmi yang tercatat di Audit Log.',
+        ),
+      ],
+      onCompleted: () => settings.markTourSeen(_tourKey),
+      onSkipAll: () => settings.markAllToursSeen(),
+    );
   }
 
   Future<void> _loadHistory() async {
@@ -122,28 +167,33 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
   @override
   Widget build(BuildContext context) {
     final wallets = context.watch<CashbookProvider>().wallets;
-    final selectedWallet = wallets.where((w) => w.id == _selectedWalletId).toList();
+    final selectedWallet =
+        wallets.where((w) => w.id == _selectedWalletId).toList();
     final saldoSistem =
         selectedWallet.isNotEmpty ? selectedWallet.first.saldoAkhir : 0;
     final totalFisik = _totalFisik;
-    final selisih = totalFisik - saldoSistem;
-    final isMatched = selisih == 0;
-    final statusColor = isMatched
-        ? BonColors.income
-        : selisih > 0
-        ? BonColors.bankQris
-        : BonColors.expense;
+    final isMatched = (totalFisik - saldoSistem) == 0;
     final textSecondary = BonColors.textSecondaryOf(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cash Opname Tutup Warung')),
+      appBar: AppBar(
+        title: const Text('Cash Opname Tutup Warung'),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _showTour,
+            icon: const Icon(Icons.help_outline_rounded),
+            tooltip: 'Panduan Cash Opname',
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         children: <Widget>[
           if (wallets.isNotEmpty)
             DropdownButtonFormField<String>(
               initialValue: _selectedWalletId,
-              decoration: const InputDecoration(labelText: 'Dompet yang Dihitung'),
+              decoration:
+                  const InputDecoration(labelText: 'Dompet yang Dihitung'),
               items: wallets
                   .map(
                     (w) => DropdownMenuItem(
@@ -157,61 +207,15 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
               onChanged: (v) => setState(() => _selectedWalletId = v),
             ),
           const SizedBox(height: 12),
-          BonCard(
-            borderColor: statusColor.withValues(alpha: 0.45),
-            color: statusColor.withValues(alpha: 0.08),
-            child: Column(
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _SummaryCol(
-                        label: 'Saldo Sistem',
-                        value: CurrencyFormatter.formatRp(saldoSistem),
-                      ),
-                    ),
-                    Expanded(
-                      child: _SummaryCol(
-                        label: 'Uang Fisik',
-                        value: CurrencyFormatter.formatRp(totalFisik),
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 20),
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      isMatched
-                          ? Icons.verified_rounded
-                          : Icons.warning_amber_rounded,
-                      color: statusColor,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isMatched
-                            ? 'Cocok ✓ (0 Selisih)'
-                            : selisih > 0
-                            ? 'Lebih ${CurrencyFormatter.formatRp(selisih)}'
-                            : 'Kurang ${CurrencyFormatter.formatRp(selisih.abs())}',
-                        style: BonTheme.moneyStyle(
-                          TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: statusColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          OpnameSummaryCard(
+            key: _summaryCardKey,
+            saldoSistem: saldoSistem,
+            totalFisik: totalFisik,
           ),
           const SizedBox(height: 14),
           Text(
             'Hitung Lembaran / Koin Fisik',
+            key: _denomsKey,
             style: Theme.of(context)
                 .textTheme
                 .titleSmall
@@ -316,6 +320,7 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
+            key: _saveBtnKey,
             height: 50,
             child: ElevatedButton.icon(
               onPressed: _isSaving ? null : _saveOpname,
@@ -323,108 +328,9 @@ class _CashOpnameScreenState extends State<CashOpnameScreen> {
               label: const Text('Simpan Hasil Cash Opname'),
             ),
           ),
-          if (_history.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 22),
-            Text(
-              'Riwayat Opname Terakhir',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            ..._history.take(5).map((item) {
-              final ok = item.selisih == 0;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: BonCard(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        ok ? Icons.check_circle_outline : Icons.info_outline,
-                        color: ok ? BonColors.income : BonColors.receivable,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              DateHelper.formatShortDate(item.tanggalLokal),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                            Text(
-                              'Fisik: ${CurrencyFormatter.formatRp(item.saldoFisik)} • '
-                              'Sistem: ${CurrencyFormatter.formatRp(item.saldoSistem)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        ok
-                            ? 'Cocok'
-                            : CurrencyFormatter.formatRp(
-                                item.selisih,
-                                showSign: true,
-                              ),
-                        style: BonTheme.moneyStyle(
-                          TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: ok ? BonColors.income : BonColors.expense,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ],
+          if (_history.isNotEmpty) OpnameHistoryList(history: _history),
         ],
       ),
-    );
-  }
-}
-
-class _SummaryCol extends StatelessWidget {
-  const _SummaryCol({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: BonColors.textSecondaryOf(context),
-          ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: BonTheme.moneyStyle(
-              const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

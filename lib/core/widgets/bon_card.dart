@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/bon_colors.dart';
+import '../theme/bon_theme.dart';
 
 class BonCard extends StatelessWidget {
   const BonCard({
@@ -22,7 +23,14 @@ class BonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = color ?? BonColors.cardOf(context);
+    final cardOpacity = Theme.of(context)
+            .extension<BonAppearanceExtension>()
+            ?.cardOpacity ??
+        1.0;
+    final rawBg = color ?? BonColors.cardOf(context);
+    final bg = color == null && cardOpacity < 1.0
+        ? rawBg.withValues(alpha: cardOpacity)
+        : rawBg;
     final border = borderColor ?? BonColors.borderOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 

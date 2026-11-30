@@ -3,6 +3,31 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'bon_colors.dart';
 
+class BonAppearanceExtension extends ThemeExtension<BonAppearanceExtension> {
+  const BonAppearanceExtension({this.cardOpacity = 1.0});
+
+  final double cardOpacity;
+
+  @override
+  BonAppearanceExtension copyWith({double? cardOpacity}) {
+    return BonAppearanceExtension(
+      cardOpacity: cardOpacity ?? this.cardOpacity,
+    );
+  }
+
+  @override
+  BonAppearanceExtension lerp(
+    covariant ThemeExtension<BonAppearanceExtension>? other,
+    double t,
+  ) {
+    if (other is! BonAppearanceExtension) return this;
+    return BonAppearanceExtension(
+      cardOpacity: (cardOpacity + (other.cardOpacity - cardOpacity) * t)
+          .clamp(0.75, 1.0),
+    );
+  }
+}
+
 class BonTheme {
   BonTheme._();
 
@@ -12,7 +37,7 @@ class BonTheme {
     );
   }
 
-  static ThemeData light() {
+  static ThemeData light({double cardOpacity = 1.0}) {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -102,10 +127,13 @@ class BonTheme {
         ),
       ),
       dividerColor: BonColors.borderLight,
+      extensions: <ThemeExtension<dynamic>>[
+        BonAppearanceExtension(cardOpacity: cardOpacity),
+      ],
     );
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({double cardOpacity = 1.0}) {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -195,6 +223,9 @@ class BonTheme {
         ),
       ),
       dividerColor: BonColors.borderDark,
+      extensions: <ThemeExtension<dynamic>>[
+        BonAppearanceExtension(cardOpacity: cardOpacity),
+      ],
     );
   }
 }

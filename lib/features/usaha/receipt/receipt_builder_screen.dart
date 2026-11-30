@@ -6,6 +6,7 @@ import '../../../core/theme/bon_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_helper.dart';
 import '../../../core/widgets/searchable_picker.dart';
+import '../../../core/widgets/spotlight_guide.dart';
 import '../../../data/models/contact.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/receipt.dart';
@@ -27,6 +28,7 @@ class ReceiptBuilderScreen extends StatefulWidget {
 }
 
 class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
+  static const String _tourKey = 'receipt_builder';
   final List<ReceiptItemDraft> _items = <ReceiptItemDraft>[];
   final TextEditingController _diskonCtrl = TextEditingController(text: '0');
   final TextEditingController _ongkirCtrl = TextEditingController(text: '0');
@@ -35,6 +37,10 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
   final TextEditingController _footerCtrl = TextEditingController(
     text: 'Terima kasih sudah berbelanja!',
   );
+
+  final GlobalKey _addItemBarKey = GlobalKey();
+  final GlobalKey _paymentSectionKey = GlobalKey();
+  final GlobalKey _saveBtnKey = GlobalKey();
 
   ReceiptPaymentStatus _status = ReceiptPaymentStatus.lunas;
   ContactWithBalance? _selectedContact;
@@ -51,6 +57,42 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
     if (wallets.isNotEmpty) {
       _selectedWalletId = wallets.first.id;
     }
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (!mounted) return;
+      final settings = context.read<SettingsLicenseProvider>();
+      if (!settings.hasSeenTour(_tourKey)) {
+        _showTour();
+      }
+    });
+  }
+
+  void _showTour() {
+    final settings = context.read<SettingsLicenseProvider>();
+    SpotlightGuide.show(
+      context,
+      steps: <SpotlightStep>[
+        SpotlightStep(
+          targetKey: _addItemBarKey,
+          title: 'Tambah Item Cepat',
+          description:
+              'Pilih barang dari Katalog, ketik Item Manual, atau pindai Barcode dengan kamera.',
+        ),
+        SpotlightStep(
+          targetKey: _paymentSectionKey,
+          title: 'Pilih Status Lunas, DP, atau Kasbon',
+          description:
+              'Jika DP atau Kasbon, sisa tagihan otomatis tercatat di Buku Kasbon pelanggan.',
+        ),
+        SpotlightStep(
+          targetKey: _saveBtnKey,
+          title: 'Simpan, Kirim WA & Cetak Thermal',
+          description:
+              'Ketuk Simpan & Cetak BON untuk masuk ke kas, potong stok, lalu kirim ke WA atau printer Bluetooth.',
+        ),
+      ],
+      onCompleted: () => settings.markTourSeen(_tourKey),
+      onSkipAll: () => settings.markAllToursSeen(),
+    );
   }
 
   @override
@@ -159,69 +201,11 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
       itemSubtitle: (c) => c.noWa,
       searchTextOf: (c) => '${c.nama} ${c.noWa}',
       addButtonLabel: 'Pelanggan Baru',
-      onAddNew: _quickCreateCustomer,
+      onAddNew: QuickCreateCustomerDialog.show,
     );
     if (picked != null && mounted) {
       setState(() => _selectedContact = picked);
     }
-  }
-
-  Future<ContactWithBalance?> _quickCreateCustomer(
-    BuildContext sheetCtx,
-  ) async {
-    final nameCtrl = TextEditingController();
-    final waCtrl = TextEditingController();
-    final created = await showDialog<ContactWithBalance>(
-      context: sheetCtx,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Pelanggan Baru'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            TextField(
-              controller: nameCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nama Pelanggan'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: waCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'No. WhatsApp (Opsional)',
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final nama = nameCtrl.text.trim();
-              if (nama.isEmpty) return;
-              final bizId =
-                  context.read<BusinessProvider>().activeBusiness?.id;
-              if (bizId == null) return;
-              final c = await context.read<DebtProvider>().createContact(
-                businessId: bizId,
-                nama: nama,
-                noWa: waCtrl.text.trim(),
-                tipe: ContactType.pelanggan,
-              );
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx, ContactWithBalance(contact: c));
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    nameCtrl.dispose();
-    waCtrl.dispose();
-    return created;
   }
 
   Future<void> _pickDueDate() async {
@@ -299,7 +283,16 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
     final textSecondary = BonColors.textSecondaryOf(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Buat Nota Digital (BON)')),
+      appBar: AppBar(
+        title: const Text('Buat Nota Digital (BON)'),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _showTour,
+            icon: const Icon(Icons.help_outline_rounded),
+            tooltip: 'Panduan Buat Nota',
+          ),
+        ],
+      ),
       body: Column(
         children: <Widget>[
           Expanded(
@@ -307,6 +300,7 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: <Widget>[
                 Row(
+                  key: _addItemBarKey,
                   children: <Widget>[
                     Expanded(
                       child: OutlinedButton.icon(
@@ -346,6 +340,7 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
                 ),
                 const SizedBox(height: 12),
                 ReceiptPaymentSection(
+                  key: _paymentSectionKey,
                   status: _status,
                   onStatusChanged: (v) => setState(() => _status = v),
                   customerName: _selectedContact?.nama,
@@ -391,6 +386,7 @@ class _ReceiptBuilderScreenState extends State<ReceiptBuilderScreen> {
                   ),
                 ),
                 ElevatedButton(
+                  key: _saveBtnKey,
                   onPressed: _saving ? null : _saveReceipt,
                   child: Text(_saving ? 'Menyimpan...' : 'Simpan & Cetak BON'),
                 ),

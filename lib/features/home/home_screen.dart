@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/bon_colors.dart';
 import '../../core/utils/date_helper.dart';
 import '../../core/widgets/bon_card.dart';
+import '../../core/widgets/spotlight_guide.dart';
 import '../../data/models/business.dart';
 import '../../data/models/opname.dart';
 import '../../data/models/transaction.dart';
@@ -22,7 +23,14 @@ import 'widgets/transaction_tile.dart';
 import 'widgets/wallet_strip.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.isActiveTab = false,
+    this.tourTrigger,
+  });
+
+  final bool isActiveTab;
+  final ValueNotifier<int>? tourTrigger;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -30,15 +38,83 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with AutomaticKeepAliveClientMixin {
+  static const String _tourKey = 'home';
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _heroKey = GlobalKey();
+  final GlobalKey _quickButtonsKey = GlobalKey();
+  final GlobalKey _walletsKey = GlobalKey();
+  bool _autoTourScheduled = false;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    widget.tourTrigger?.addListener(_showTour);
+    _scheduleAutoTourIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tourTrigger != widget.tourTrigger) {
+      oldWidget.tourTrigger?.removeListener(_showTour);
+      widget.tourTrigger?.addListener(_showTour);
+    }
+    if (!oldWidget.isActiveTab && widget.isActiveTab) {
+      _scheduleAutoTourIfNeeded();
+    }
+  }
+
+  @override
   void dispose() {
+    widget.tourTrigger?.removeListener(_showTour);
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _scheduleAutoTourIfNeeded() {
+    if (!widget.isActiveTab || _autoTourScheduled) return;
+    _autoTourScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (!mounted || !widget.isActiveTab) return;
+      final settings = context.read<SettingsLicenseProvider>();
+      if (!settings.hasSeenTour(_tourKey)) {
+        _showTour();
+      } else {
+        _autoTourScheduled = false;
+      }
+    });
+  }
+
+  void _showTour() {
+    final settings = context.read<SettingsLicenseProvider>();
+    SpotlightGuide.show(
+      context,
+      steps: <SpotlightStep>[
+        SpotlightStep(
+          targetKey: _heroKey,
+          title: 'Total Kas & Laba Real-Time',
+          description:
+              'Pantau saldo gabungan seluruh dompet serta pemasukan, pengeluaran, dan laba periode pilihan Anda.',
+        ),
+        SpotlightStep(
+          targetKey: _quickButtonsKey,
+          title: 'Catat Kas Kurang dari 4 Detik',
+          description:
+              'Ketuk Uang Masuk atau Uang Keluar untuk mencatat dengan kalkulator bawaan dan foto nota.',
+        ),
+        SpotlightStep(
+          targetKey: _walletsKey,
+          title: 'Kartu Saldo Multi-Dompet',
+          description:
+              'Cek sisa Tunai Laci, Rekening Bank, dan QRIS secara terpisah agar uang usaha rapi.',
+        ),
+      ],
+      onCompleted: () => settings.markTourSeen(_tourKey),
+      onSkipAll: () => settings.markAllToursSeen(),
+    );
   }
 
   @override
@@ -91,6 +167,7 @@ class _HomeScreenState extends State<HomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   HeroBalanceCard(
+                    key: _heroKey,
                     totalKas: totalKas,
                     summary: summary,
                     activeFilter: periodFilter,
@@ -101,6 +178,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   const SizedBox(height: 14),
                   Row(
+                    key: _quickButtonsKey,
                     children: <Widget>[
                       Expanded(
                         child: BigCashButton(
@@ -129,6 +207,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   const SizedBox(height: 14),
                   WalletStrip(
+                    key: _walletsKey,
                     wallets: wallets,
                     hideBalance: hideBalance,
                     onWalletTap: (_) => WalletTransferSheet.show(context),

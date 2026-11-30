@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 
 import 'core/theme/bon_colors.dart';
 import 'core/theme/bon_theme.dart';
 import 'data/database/app_database.dart';
+import 'data/models/app_settings_models.dart';
+import 'data/repositories/backup_repo.dart';
 import 'data/repositories/business_repo.dart';
 import 'data/repositories/contact_repo.dart';
 import 'data/repositories/debt_repo.dart';
@@ -15,7 +18,9 @@ import 'data/repositories/report_repo.dart';
 import 'data/repositories/transaction_repo.dart';
 import 'data/repositories/wallet_repo.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/settings/app_lock_screen.dart';
 import 'features/shell/main_shell_screen.dart';
+import 'providers/app_refresh_coordinator.dart';
 import 'providers/business_provider.dart';
 import 'providers/cashbook_provider.dart';
 import 'providers/debt_provider.dart';
@@ -23,6 +28,9 @@ import 'providers/product_receipt_provider.dart';
 import 'providers/report_provider.dart';
 import 'providers/settings_license_provider.dart';
 import 'providers/undo_controller.dart';
+import 'services/app_lock_service.dart';
+import 'services/backup_service.dart';
+import 'services/google_drive_backup_service.dart';
 
 class BonApp extends StatefulWidget {
   const BonApp({super.key});
@@ -31,7 +39,7 @@ class BonApp extends StatefulWidget {
   State<BonApp> createState() => _BonAppState();
 }
 
-class _BonAppState extends State<BonApp> {
+class _BonAppState extends State<BonApp> with WidgetsBindingObserver {
   late final AppDatabase _appDb;
   late final BusinessRepository _businessRepo;
   late final WalletRepository _walletRepo;
@@ -43,6 +51,12 @@ class _BonAppState extends State<BonApp> {
   late final ProductRepository _productRepo;
   late final ReceiptRepository _receiptRepo;
   late final ReportRepository _reportRepo;
+  late final BackupRepository _backupRepo;
+
+  late final AppLockService _appLockService;
+  late final BackupService _backupService;
+  late final GoogleDriveBackupService _driveService;
+  late final AppRefreshCoordinator _refreshCoordinator;
 
   late final UndoController _undoController;
   late final SettingsLicenseProvider _settingsProvider;
@@ -52,9 +66,16 @@ class _BonAppState extends State<BonApp> {
   late final ProductReceiptProvider _productReceiptProvider;
   late final ReportProvider _reportProvider;
 
+  bool _isLocked = false;
+  bool _biometricEnabledForUnlock = false;
+  int _lockGeneration = 0;
+  DateTime? _pausedAt;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     _appDb = AppDatabase.instance;
     _businessRepo = BusinessRepository(_appDb);
     _walletRepo = WalletRepository(_appDb);
@@ -66,6 +87,14 @@ class _BonAppState extends State<BonApp> {
     _productRepo = ProductRepository(_appDb);
     _receiptRepo = ReceiptRepository(_appDb);
     _reportRepo = ReportRepository(_appDb);
+    _backupRepo = BackupRepository(_appDb);
+
+    _appLockService = AppLockService();
+    _backupService = BackupService(_backupRepo);
+    _driveService = GoogleDriveBackupService();
+    _refreshCoordinator = AppRefreshCoordinator(
+      refreshAll: _reloadAllAfterRestore,
+    );
 
     _undoController = UndoController();
     _settingsProvider = SettingsLicenseProvider(_businessRepo);
@@ -130,10 +159,65 @@ class _BonAppState extends State<BonApp> {
         _reportProvider.refreshAll(activeBiz),
       ]);
     }
+    final pinEnabled = await _appLockService.isPinEnabled();
+    final bioEnabled = await _appLockService.isBiometricEnabled();
+    if (mounted && pinEnabled) {
+      setState(() {
+        _isLocked = true;
+        _biometricEnabledForUnlock = bioEnabled;
+        _lockGeneration++;
+      });
+    }
+  }
+
+  Future<void> _reloadAllAfterRestore() async {
+    await _settingsProvider.load(applyLaunchHideBalance: false);
+    await _businessProvider.init();
+    final activeBiz = _businessProvider.activeBusiness;
+    if (activeBiz != null) {
+      await Future.wait<void>(<Future<void>>[
+        _cashbookProvider.refreshAll(activeBiz.id),
+        _debtProvider.refreshAll(activeBiz.id),
+        _productReceiptProvider.refreshAll(activeBiz.id),
+        _reportProvider.refreshAll(activeBiz),
+      ]);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _pausedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final pausedAt = _pausedAt;
+      _pausedAt = null;
+      if (pausedAt != null) {
+        _checkAutoLockOnResume(pausedAt);
+      }
+    }
+  }
+
+  Future<void> _checkAutoLockOnResume(DateTime pausedAt) async {
+    final timeout = _settingsProvider.autoLockTimeout;
+    final requiredDuration = timeout.duration;
+    if (requiredDuration == null) return;
+    final elapsed = DateTime.now().difference(pausedAt);
+    if (elapsed < requiredDuration) return;
+    final pinEnabled = await _appLockService.isPinEnabled();
+    final bioEnabled = await _appLockService.isBiometricEnabled();
+    if (!mounted || !pinEnabled) return;
+    if (!_isLocked) {
+      setState(() {
+        _isLocked = true;
+        _biometricEnabledForUnlock = bioEnabled;
+        _lockGeneration++;
+      });
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _undoController.dispose();
     _settingsProvider.dispose();
     _businessProvider.dispose();
@@ -147,7 +231,13 @@ class _BonAppState extends State<BonApp> {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: <ChangeNotifierProvider<dynamic>>[
+      providers: <SingleChildWidget>[
+        Provider<AppDatabase>.value(value: _appDb),
+        Provider<AppLockService>.value(value: _appLockService),
+        Provider<BackupService>.value(value: _backupService),
+        Provider<GoogleDriveBackupService>.value(value: _driveService),
+        Provider<AppRefreshCoordinator>.value(value: _refreshCoordinator),
+        Provider<UndoController>.value(value: _undoController),
         ChangeNotifierProvider<SettingsLicenseProvider>.value(
           value: _settingsProvider,
         ),
@@ -167,20 +257,41 @@ class _BonAppState extends State<BonApp> {
           value: _reportProvider,
         ),
       ],
-      child: Provider<UndoController>.value(
-        value: _undoController,
-        child: Consumer<SettingsLicenseProvider>(
-          builder: (context, settings, _) {
-            return MaterialApp(
-              title: 'BON UMKM',
-              debugShowCheckedModeBanner: false,
-              theme: BonTheme.light(),
-              darkTheme: BonTheme.dark(),
-              themeMode: settings.themeMode,
-              home: const _RootGate(),
-            );
-          },
-        ),
+      child: Consumer<SettingsLicenseProvider>(
+        builder: (context, settings, _) {
+          return MaterialApp(
+            title: 'BON UMKM',
+            debugShowCheckedModeBanner: false,
+            theme: BonTheme.light(cardOpacity: settings.effectiveCardOpacity),
+            darkTheme: BonTheme.dark(
+              cardOpacity: settings.effectiveCardOpacity,
+            ),
+            themeMode: settings.themeMode,
+            home: const _RootGate(),
+            builder: (context, child) {
+              return Stack(
+                children: <Widget>[
+                  child ?? const SizedBox.shrink(),
+                  if (_isLocked)
+                    Positioned.fill(
+                      child: AppLockScreen(
+                        key: ValueKey<int>(_lockGeneration),
+                        mode: AppLockMode.unlock,
+                        appLockService: _appLockService,
+                        enableBiometricButton: _biometricEnabledForUnlock,
+                        autoTriggerBiometric: _biometricEnabledForUnlock,
+                        onUnlocked: () {
+                          if (mounted) {
+                            setState(() => _isLocked = false);
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
