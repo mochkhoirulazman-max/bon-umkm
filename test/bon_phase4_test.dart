@@ -30,6 +30,7 @@ Future<({
     inMemoryDatabasePath,
     options: OpenDatabaseOptions(
       version: AppDatabase.dbVersion,
+      singleInstance: false,
       onConfigure: AppDatabase.onConfigure,
       onCreate: AppDatabase.onCreate,
       onUpgrade: AppDatabase.onUpgrade,
@@ -195,7 +196,7 @@ void main() {
           (await env.walletRepo.getWalletsWithBalances(biz.id)).first;
       final cat = (await env.bizRepo.getCategories(biz.id, tipe: 'MASUK')).first;
 
-      await env.txRepo.createTransaction(
+      final tx = await env.txRepo.createTransaction(
         businessId: biz.id,
         walletId: wallet.id,
         categoryId: cat.id,
@@ -203,6 +204,14 @@ void main() {
         nominalBruto: 50000,
         tanggalLokal: '2026-05-10',
         catatan: 'Penjualan pagi',
+      );
+      await env.txRepo.editTransaction(
+        transactionId: tx.id,
+        newWalletId: wallet.id,
+        newCategoryId: cat.id,
+        newNominalBruto: 60000,
+        newTanggalLokal: '2026-05-10',
+        newCatatan: 'Penjualan pagi dikoreksi',
       );
 
       final cleanCheck = await env.auditRepo.verifyChainIntegrity(env.appDb);
@@ -236,6 +245,7 @@ void main() {
       await sourceEnv.bizRepo.setSetting('has_used_trial', '0');
       await sourceEnv.bizRepo.setSetting('license_code', 'FAKE-CODE-123');
       await sourceEnv.bizRepo.setSetting('device_id', 'FAKE-DEVICE');
+      await sourceEnv.bizRepo.setSetting('last_known_timestamp', '9999999999');
       await sourceEnv.bizRepo.setSetting('theme_mode', 'dark');
 
       final forgedBackupBytes =
@@ -264,6 +274,7 @@ void main() {
       expect(await targetEnv.bizRepo.getSetting('license_code'), isNull);
       expect(await targetEnv.bizRepo.getSetting('pro_plan'), isNull);
       expect(await targetEnv.bizRepo.getSetting('device_id'), 'REAL-DEVICE-XYZ');
+      expect(await targetEnv.bizRepo.getSetting('last_known_timestamp'), isNull);
       expect(await targetEnv.bizRepo.getSetting('theme_mode'), 'dark');
 
       final restoredBusinesses = await targetEnv.bizRepo.getActiveBusinesses();

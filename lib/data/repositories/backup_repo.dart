@@ -12,7 +12,7 @@ class BackupRepository {
   final AppDatabase _appDb;
   final AuditRepository _auditRepo;
 
-  static const Set<String> protectedLicenseKeys = <String>{
+  static const Set<String> protectedSettingKeys = <String>{
     'is_pro',
     'pro_plan',
     'has_used_trial',
@@ -20,7 +20,12 @@ class BackupRepository {
     'trial_expires_at',
     'license_code',
     'device_id',
+    'last_known_timestamp',
+    'is_revoked',
+    'pro_expires_at',
   };
+
+  static const Set<String> protectedLicenseKeys = protectedSettingKeys;
 
   static const List<String> exportTables = <String>[
     'businesses',
@@ -118,8 +123,8 @@ class BackupRepository {
       final existingSettings = await txn.query('app_settings');
       final preservedProtected = <String, Map<String, Object?>>{};
       for (final row in existingSettings) {
-        final key = (row['key'] ?? '').toString();
-        if (protectedLicenseKeys.contains(key)) {
+        final key = (row['key'] ?? '').toString().trim();
+        if (protectedSettingKeys.contains(key)) {
           preservedProtected[key] = Map<String, Object?>.from(row);
         }
       }
@@ -145,8 +150,8 @@ class BackupRepository {
         final rows = tables[table] ?? const <Map<String, Object?>>[];
         for (final row in rows) {
           if (table == 'app_settings') {
-            final key = (row['key'] ?? '').toString();
-            if (protectedLicenseKeys.contains(key)) {
+            final key = (row['key'] ?? '').toString().trim();
+            if (protectedSettingKeys.contains(key)) {
               continue;
             }
           }
